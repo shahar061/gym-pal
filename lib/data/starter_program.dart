@@ -1,111 +1,56 @@
+import 'package:uuid/uuid.dart';
+
+import '../models/exercise.dart';
 import '../models/program.dart';
 import '../theme/gym_theme.dart';
 
-/// Shown until people can build their own program in phase 2.
-const starterProgram = Program(
-  name: 'Push pull legs',
-  workouts: [
-    Workout(
-      name: 'Push',
-      color: PlateColor.red,
-      exercises: [
-        PlannedExercise(
-          name: 'Bench press',
-          sets: 4,
-          reps: 8,
-          rest: Duration(minutes: 2, seconds: 30),
-        ),
-        PlannedExercise(
-          name: 'Overhead press',
-          sets: 3,
-          reps: 8,
-          rest: Duration(minutes: 2),
-        ),
-        PlannedExercise(
-          name: 'Incline press',
-          sets: 3,
-          reps: 10,
-          rest: Duration(seconds: 90),
-        ),
-        PlannedExercise(
-          name: 'Lateral raise',
-          sets: 3,
-          reps: 15,
-          rest: Duration(minutes: 1),
-        ),
-        PlannedExercise(
-          name: 'Pushdown',
-          sets: 3,
-          reps: 12,
-          rest: Duration(minutes: 1),
-        ),
-      ],
-    ),
-    Workout(
-      name: 'Pull',
-      color: PlateColor.blue,
-      exercises: [
-        PlannedExercise(
-          name: 'Pull-up',
-          sets: 3,
-          reps: 8,
-          rest: Duration(minutes: 2),
-        ),
-        PlannedExercise(
-          name: 'Barbell row',
-          sets: 3,
-          reps: 8,
-          rest: Duration(minutes: 2),
-        ),
-        PlannedExercise(
-          name: 'Lat pulldown',
-          sets: 3,
-          reps: 10,
-          rest: Duration(seconds: 90),
-        ),
-        PlannedExercise(
-          name: 'Face pull',
-          sets: 3,
-          reps: 15,
-          rest: Duration(minutes: 1),
-        ),
-        PlannedExercise(
-          name: 'Biceps curl',
-          sets: 3,
-          reps: 12,
-          rest: Duration(minutes: 1),
-        ),
-      ],
-    ),
-    Workout(
-      name: 'Legs',
-      color: PlateColor.yellow,
-      exercises: [
-        PlannedExercise(
-          name: 'Back squat',
-          sets: 4,
-          reps: 6,
-          rest: Duration(minutes: 3),
-        ),
-        PlannedExercise(
-          name: 'Romanian deadlift',
-          sets: 3,
-          reps: 8,
-          rest: Duration(minutes: 2),
-        ),
-        PlannedExercise(
-          name: 'Leg press',
-          sets: 4,
-          reps: 10,
-          rest: Duration(minutes: 2),
-        ),
-        PlannedExercise(
-          name: 'Calf raise',
-          sets: 3,
-          reps: 15,
-          rest: Duration(minutes: 1),
-        ),
-      ],
-    ),
-  ],
-);
+/// Push, pull, legs, built from the exercises in [byId].
+Program starterProgram(Map<String, Exercise> byId) {
+  const uuid = Uuid();
+  PlannedExercise plan(
+    String id,
+    int sets,
+    int minReps,
+    int maxReps,
+    int restSeconds,
+  ) => PlannedExercise(
+    id: uuid.v4(),
+    exercise: byId[id]!,
+    sets: sets,
+    minReps: minReps,
+    maxReps: maxReps,
+    rest: Duration(seconds: restSeconds),
+  );
+  Workout workout(
+    String name,
+    PlateColor color,
+    List<PlannedExercise> exercises,
+  ) => Workout(id: uuid.v4(), name: name, color: color, exercises: exercises);
+
+  return Program(
+    id: uuid.v4(),
+    name: 'Push pull legs',
+    workouts: [
+      workout('Push', PlateColor.red, [
+        plan('Barbell_Bench_Press_-_Medium_Grip', 4, 6, 8, 150),
+        plan('Barbell_Shoulder_Press', 3, 8, 8, 120),
+        plan('Incline_Dumbbell_Press', 3, 10, 10, 90),
+        plan('Side_Lateral_Raise', 3, 15, 15, 60),
+        plan('Triceps_Pushdown', 3, 12, 12, 60),
+      ]),
+      workout('Pull', PlateColor.blue, [
+        plan('Pullups', 3, 6, 10, 120),
+        plan('Bent_Over_Barbell_Row', 3, 8, 8, 120),
+        plan('Wide-Grip_Lat_Pulldown', 3, 10, 10, 90),
+        plan('Face_Pull', 3, 15, 15, 60),
+        plan('Dumbbell_Bicep_Curl', 3, 12, 12, 60),
+      ]),
+      workout('Legs', PlateColor.yellow, [
+        plan('Barbell_Squat', 4, 6, 8, 180),
+        plan('Romanian_Deadlift', 3, 8, 8, 120),
+        plan('Leg_Press', 4, 10, 10, 120),
+        plan('Standing_Calf_Raises', 3, 15, 15, 60),
+      ]),
+    ],
+  );
+}

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/gym_theme.dart';
@@ -82,39 +83,29 @@ class PlatePainter extends CustomPainter {
 
   void _paintRim(Canvas canvas, Offset center, double radius) {
     final baseline = radius * 0.76;
-    var fontSize = radius * 0.105;
-    final glyphs = [
-      for (final label in rimLabels) ...[...label.characters, ' ', '•', ' '],
-    ];
-
-    List<TextPainter> layOut() => [
-      for (final glyph in glyphs)
-        TextPainter(
-          text: TextSpan(
-            text: glyph,
-            style: TextStyle(
-              fontFamily: 'Onest',
-              fontWeight: FontWeight.w600,
-              fontSize: fontSize,
-              color: color.onFill,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout(),
-    ];
-    double total(List<TextPainter> ps) => ps.fold(0, (sum, p) => sum + p.width);
-
     final circumference = 2 * math.pi * baseline;
-    var painters = layOut();
-    // Shrink long lists so the lettering never overlaps itself.
-    if (total(painters) > circumference) {
-      fontSize *= circumference / total(painters) * 0.98;
-      for (final p in painters) {
-        p.dispose();
-      }
-      painters = layOut();
+    final baseSize = radius * 0.105;
+    var labels = [...rimLabels];
+    var painters = _layOut(labels, baseSize);
+    // Leave out the last labels rather than shrink the lettering too far.
+    while (labels.length > 1 && _width(painters) * 0.7 > circumference) {
+      labels.removeLast();
+      _dispose(painters);
+      painters = _layOut(labels, baseSize);
     }
-    final gap = (circumference - total(painters)) / painters.length;
+    // Go round again when there is too little lettering to fill the rim.
+    final repeats = circumference ~/ (_width(painters) * 1.15);
+    if (repeats > 1) {
+      labels = [for (var i = 0; i < repeats; i++) ...labels];
+      _dispose(painters);
+      painters = _layOut(labels, baseSize);
+    }
+    if (_width(painters) > circumference) {
+      final size = baseSize * circumference / _width(painters) * 0.98;
+      _dispose(painters);
+      painters = _layOut(labels, size);
+    }
+    final gap = (circumference - _width(painters)) / painters.length;
 
     var angle = 0.0;
     for (final p in painters) {
@@ -129,10 +120,37 @@ class PlatePainter extends CustomPainter {
     }
   }
 
+  /// One painter per letter, with a dot after each label.
+  List<TextPainter> _layOut(List<String> labels, double fontSize) => [
+    for (final label in labels)
+      for (final glyph in [...label.characters, ' ', '•', ' '])
+        TextPainter(
+          text: TextSpan(
+            text: glyph,
+            style: TextStyle(
+              fontFamily: 'Onest',
+              fontWeight: FontWeight.w600,
+              fontSize: fontSize,
+              color: color.onFill,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+  ];
+
+  static double _width(List<TextPainter> painters) =>
+      painters.fold(0, (sum, p) => sum + p.width);
+
+  static void _dispose(List<TextPainter> painters) {
+    for (final p in painters) {
+      p.dispose();
+    }
+  }
+
   @override
   bool shouldRepaint(PlatePainter old) =>
       old.color != color ||
       old.hubColor != hubColor ||
       old.hubFraction != hubFraction ||
-      old.rimLabels != rimLabels;
+      !listEquals(old.rimLabels, rimLabels);
 }
