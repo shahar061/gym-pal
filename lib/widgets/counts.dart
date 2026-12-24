@@ -1,4 +1,5 @@
 import '../models/program.dart';
+import '../models/session.dart';
 
 String count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
 
@@ -25,6 +26,10 @@ String clockTime(Duration d) =>
 /// "82.5"
 String kgText(double kg) =>
     kg.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+/// "82.5 kg × 8", or "8 reps" without weight.
+String shortSetText(LoggedSet set) =>
+    set.kg == 0 ? count(set.reps, 'rep') : '${kgText(set.kg)} kg × ${set.reps}';
 
 /// "82.5 kg for 8 reps", or "8 reps" without weight.
 String setText(double kg, int reps) =>

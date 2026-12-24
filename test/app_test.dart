@@ -201,7 +201,7 @@ void main() {
         theme: gymTheme(),
         home: Scaffold(
           body: HistoryScreen(
-            month: DateTime(2026, 12),
+            today: DateTime(2026, 12, 24),
             sessions: [
               push(DateTime(2026, 12, 22, 18)),
               push(DateTime(2026, 11, 30, 18)),
@@ -214,6 +214,65 @@ void main() {
     expect(find.text('Tu 22, 54 min'), findsOneWidget);
     // One in the calendar, one in the list.
     expect(find.byType(Plate), findsNWidgets(2));
+
+    await tap(tester, find.byTooltip('Month before'));
+    expect(find.text('November'), findsOneWidget);
+    expect(find.text('1 workout'), findsOneWidget);
+    expect(find.text('Mo 30, 54 min'), findsOneWidget);
+    await tap(tester, find.byTooltip('Month before'));
+    // Nothing is older than November.
+    expect(find.text('November'), findsOneWidget);
+    await tap(tester, find.byTooltip('Month after'));
+    expect(find.text('December'), findsOneWidget);
+  });
+
+  /// Bench press twice, with a slip in the second workout: 825 for 82.5 kg.
+  Future<void> doTwoWorkouts(WidgetTester tester) async {
+    for (final kg in [80.0, 825.0]) {
+      await sessions.start(app.program!.workouts.first);
+      sessions.logSet(kg, 8);
+      sessions.finish();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a slip in a past workout can be corrected', (tester) async {
+    await start(tester);
+    await doTwoWorkouts(tester);
+    await tap(tester, find.text('History'));
+    await tap(tester, find.text('Exercises'));
+    expect(find.text('825 kg × 8'), findsOneWidget);
+    await tap(tester, find.text('Bench press'));
+    expect(find.text('Best set'), findsOneWidget);
+    await tap(tester, find.text('825 kg × 8').last);
+    await tap(tester, find.widgetWithText(TextButton, '825 kg × 8'));
+    await tester.enterText(find.byKey(const ValueKey('kg')), '82.5');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Save set'));
+    expect(find.text('82.5 kg × 8'), findsOneWidget);
+
+    // The screens below follow.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('82.5 kg × 8'), findsNWidgets(2));
+    expect(find.text('80 kg × 8'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('82.5 kg × 8'), findsOneWidget);
+  });
+
+  testWidgets('a past workout can be deleted and brought back', (tester) async {
+    await start(tester);
+    await doTwoWorkouts(tester);
+    await tap(tester, find.text('History'));
+    await tap(tester, find.text('Push').first);
+    expect(find.text('Skipped'), findsWidgets);
+    await tap(tester, find.byTooltip('Delete workout'));
+    expect(find.text('1 workout so far'), findsOneWidget);
+    expect(sessionStore.sessions, hasLength(1));
+    await tap(tester, find.text('Undo'));
+    expect(find.text('2 workouts so far'), findsOneWidget);
+    expect(sessionStore.sessions, hasLength(2));
   });
 
   testWidgets('a set is logged, rested from and finished', (tester) async {
@@ -384,6 +443,15 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, find.text('See your workout'));
       await tap(tester, find.text('Done'));
+
+      await tap(tester, find.text('History'));
+      await tap(tester, find.text('Push').last);
+      await tap(tester, find.text('Bench press'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Exercises'));
       expect(tester.takeException(), isNull);
     });
   }
@@ -427,6 +495,15 @@ void main() {
     await tap(tester, find.text('Finish'));
     await check();
     await tap(tester, find.text('Finish workout'));
+    await check();
+    await tap(tester, find.text('Done'));
+    await tap(tester, find.text('History'));
+    await check();
+    await tap(tester, find.text('Exercises'));
+    await check();
+    await tap(tester, find.text('Bench press'));
+    await check();
+    await tap(tester, find.text('Best set'));
     await check();
     handle.dispose();
   });

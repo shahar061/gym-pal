@@ -187,7 +187,7 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                   const ProgramScreen(),
                   HistoryScreen(
-                    month: DateTime.now(),
+                    today: DateTime.now(),
                     sessions: sessions.history,
                   ),
                 ],

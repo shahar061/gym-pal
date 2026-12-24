@@ -12,6 +12,7 @@ import 'package:gym_pal/data/session_controller.dart';
 import 'package:gym_pal/data/session_store.dart';
 import 'package:gym_pal/data/sync_store.dart';
 import 'package:gym_pal/models/exercise.dart';
+import 'package:gym_pal/models/session.dart';
 
 import 'fakes.dart';
 
@@ -143,6 +144,37 @@ void main() {
       expect(b.sessions.history, hasLength(1));
     },
   );
+
+  test('correcting and deleting past workouts reach other phones', () async {
+    a.program.createStarterProgram();
+    await a.program.saved;
+    await a.train(800);
+    await a.train(60);
+    await a.signIn();
+    await b.signIn();
+    final [kept, slip] = [for (final s in b.sessions.history) s.id];
+
+    final session = (await a.sessions.finished(slip))!;
+    final bench = session.exercises.first;
+    a.sessions.updateFinished(
+      session.copyWith(
+        exercises: [
+          bench.withLogged([
+            LoggedSet(kg: 80, reps: 8, at: bench.logged.single.at),
+          ]),
+          ...session.exercises.skip(1),
+        ],
+      ),
+    );
+    a.sessions.deleteFinished(kept);
+    await a.sessions.saved;
+    await a.account.sync();
+    await b.account.sync();
+    expect(b.sessions.history.single.id, slip);
+    expect((await b.sessions.exercises()).single.best.best.kg, 80);
+    // What came from the account doesn't go back up.
+    expect(await SyncStore(b.db).pending(), isEmpty);
+  });
 
   test('a change during an upload is uploaded too', () async {
     a.program.createStarterProgram();

@@ -64,6 +64,36 @@ class FakeSessionStore implements SessionStore {
   };
 
   @override
+  Future<Session?> loadSession(String id) async => sessions[id];
+
+  @override
+  Future<List<ExerciseHistory>> loadExercises() async {
+    final logs = <SessionExercise, ExerciseLog>{
+      for (final s in _finished)
+        for (final e in s.exercises)
+          if (e.logged.isNotEmpty)
+            e: ExerciseLog(
+              sessionId: s.id,
+              workoutName: s.workoutName,
+              color: s.color,
+              start: s.start,
+              sets: e.logged,
+            ),
+    };
+    return [
+      for (final id in {for (final e in logs.keys) e.exerciseId})
+        ExerciseHistory(
+          exerciseId: id,
+          name: logs.keys.firstWhere((e) => e.exerciseId == id).name,
+          logs: [
+            for (final MapEntry(key: e, value: log) in logs.entries)
+              if (e.exerciseId == id) log,
+          ],
+        ),
+    ];
+  }
+
+  @override
   Future<void> saveSession(Session session) async {
     if (failing) throw const FileSystemException('No space left');
     sessions[session.id] = session;

@@ -119,7 +119,7 @@ class SyncStore {
         await _programs.writeCustomExercise(exerciseFromJson(record.id, data));
       case RecordKind.session:
         data == null
-            ? await _sessions.deleteSession(record.id)
+            ? await _sessions.eraseSession(record.id)
             : await _sessions.writeSession(sessionFromJson(record.id, data));
     }
   }
