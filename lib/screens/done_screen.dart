@@ -104,12 +104,7 @@ class DoneScreen extends StatelessWidget {
                   e.name,
                   style: style.copyWith(fontWeight: FontWeight.w600),
                 ),
-                Text(
-                  best.kg == 0
-                      ? count(best.reps, 'rep')
-                      : '${kgText(best.kg)} kg × ${best.reps}',
-                  style: style,
-                ),
+                Text(shortSetText(best), style: style),
               ],
             ),
             if (finished.progress(e) case final text?)

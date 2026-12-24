@@ -39,6 +39,12 @@ class ProgramController extends ChangeNotifier {
     ..._builtIn,
   ];
 
+  /// What an exercise is called now, or null when it isn't on this phone.
+  String? nameOf(String exerciseId) => [
+    ..._custom,
+    ..._builtIn,
+  ].where((e) => e.id == exerciseId).firstOrNull?.name;
+
   Workout? workout(String id) =>
       _program?.workouts.where((w) => w.id == id).firstOrNull;
 

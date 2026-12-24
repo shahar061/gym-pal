@@ -105,6 +105,69 @@ void main() {
     );
   });
 
+  at('best sets and progress come from every finished workout', () async {
+    final app = await open();
+    final push = program.workouts.first;
+    for (final sets in [
+      [(80.0, 8), (80.0, 7)],
+      [(85.0, 5), (85.0, 4)],
+      [(85.0, 5), (80.0, 9)],
+    ]) {
+      await app.start(push);
+      for (final (kg, reps) in sets) {
+        app.logSet(kg, reps);
+      }
+      app.finish();
+      now = now.add(const Duration(days: 3));
+    }
+    // One going on doesn't count yet.
+    await app.start(push);
+    app.logSet(200, 1);
+
+    final bench = (await app.exercises()).single;
+    expect(bench.name, 'Bench press');
+    expect(
+      [for (final log in bench.logs) '${log.best.kg} ${log.best.reps}'],
+      ['85.0 5', '85.0 5', '80.0 8'],
+    );
+    // The first of two equal ones, on the second day.
+    expect(bench.best.start, DateTime(2026, 12, 27, 18));
+    expect(bench.logs.last.sets, hasLength(2));
+  });
+
+  at('correcting a finished workout changes the next numbers', () async {
+    final app = await open();
+    final push = program.workouts.first;
+    await app.start(push);
+    app.logSet(800, 8);
+    final slip = app.finish().session;
+    await app.saved;
+    now = now.add(const Duration(days: 2));
+    await app.start(push);
+    expect(app.suggestion(app.active!.current!).kg, 800);
+
+    final bench = slip.exercises.first;
+    app.updateFinished(
+      slip.copyWith(
+        exercises: [
+          bench.withLogged([
+            LoggedSet(kg: 80, reps: 8, at: bench.logged.single.at),
+          ]),
+          ...slip.exercises.skip(1),
+        ],
+      ),
+    );
+    await pumpEventQueue();
+    expect(app.suggestion(app.active!.current!).kg, 80);
+    expect((await open()).history, hasLength(1));
+
+    app.deleteFinished(slip.id);
+    await pumpEventQueue();
+    expect(await app.finished(slip.id), isNull);
+    expect(app.lastTimeSet(app.active!.current!), isNull);
+    expect((await open()).history, isEmpty);
+  });
+
   at('history outlives the program', () async {
     final programs = await ProgramController.load(
       DatabaseProgramStore(db),

@@ -180,6 +180,54 @@ class LoggedSet {
       sets.isEmpty ? null : sets.reduce((a, b) => b.beats(a) ? b : a);
 }
 
+/// The sets of one exercise in one finished workout.
+class ExerciseLog {
+  const ExerciseLog({
+    required this.sessionId,
+    required this.workoutName,
+    required this.color,
+    required this.start,
+    required this.sets,
+  });
+
+  final String sessionId;
+  final String workoutName;
+  final PlateColor color;
+
+  /// When the workout started.
+  final DateTime start;
+
+  /// Never empty.
+  final List<LoggedSet> sets;
+
+  LoggedSet get best => LoggedSet.best(sets)!;
+}
+
+/// Every time an exercise was done.
+class ExerciseHistory {
+  const ExerciseHistory({
+    required this.exerciseId,
+    required this.name,
+    required this.logs,
+  });
+
+  final String exerciseId;
+
+  /// What it was called the last time.
+  final String name;
+
+  /// Newest first and never empty.
+  final List<ExerciseLog> logs;
+
+  /// The first time the best set was lifted.
+  ExerciseLog get best => logs.reversed.reduce(
+    (best, log) => log.best.beats(best.best) ? log : best,
+  );
+
+  /// Without any weight, only reps can go up.
+  bool get bodyweight => logs.every((log) => log.best.kg == 0);
+}
+
 /// A rest measured against the clock, so it keeps running while the app is
 /// closed.
 class Rest {

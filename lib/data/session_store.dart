@@ -16,6 +16,11 @@ abstract interface class SessionStore {
   /// id. Exercises never logged are left out.
   Future<Map<String, List<LoggedSet>>> lastSets(Set<String> exerciseIds);
 
+  Future<Session?> loadSession(String id);
+
+  /// Every exercise with a set in a finished workout, the last done first.
+  Future<List<ExerciseHistory>> loadExercises();
+
   Future<void> saveSession(Session session);
 
   Future<void> deleteSession(String id);
@@ -37,6 +42,7 @@ class DatabaseSessionStore implements SessionStore {
     return row == null ? null : _read(row);
   }
 
+  @override
   Future<Session?> loadSession(String id) async {
     final row = await (_db.select(
       _db.sessions,
@@ -141,6 +147,54 @@ class DatabaseSessionStore implements SessionStore {
   }
 
   @override
+  Future<List<ExerciseHistory>> loadExercises() async {
+    final (s, e, l) = (_db.sessions, _db.sessionExercises, _db.loggedSets);
+    final rows =
+        await (_db.select(l).join([
+                innerJoin(e, e.id.equalsExp(l.sessionExerciseId)),
+                innerJoin(s, s.id.equalsExp(e.sessionId)),
+              ])
+              ..where(s.endedAt.isNotNull())
+              ..orderBy([
+                OrderingTerm.desc(s.startedAt),
+                OrderingTerm(expression: s.id),
+                OrderingTerm(expression: e.position),
+                OrderingTerm(expression: l.position),
+              ]))
+            .get();
+    final names = <String, String>{};
+    // By exercise and then by workout. Both keep the order of the rows.
+    final logs = <String, Map<String, ExerciseLog>>{};
+    for (final row in rows) {
+      final session = row.readTable(s);
+      final exercise = row.readTable(e);
+      final set = row.readTable(l);
+      names.putIfAbsent(exercise.exerciseId, () => exercise.name);
+      (logs[exercise.exerciseId] ??= {})
+          .putIfAbsent(
+            session.id,
+            () => ExerciseLog(
+              sessionId: session.id,
+              workoutName: session.workoutName,
+              color: session.color,
+              start: session.startedAt,
+              sets: [],
+            ),
+          )
+          .sets
+          .add(LoggedSet(kg: set.kg, reps: set.reps, at: set.loggedAt));
+    }
+    return [
+      for (final MapEntry(key: id, value: byWorkout) in logs.entries)
+        ExerciseHistory(
+          exerciseId: id,
+          name: names[id]!,
+          logs: [...byWorkout.values],
+        ),
+    ];
+  }
+
+  @override
   Future<void> saveSession(Session session) => _db.transaction(() async {
     await writeSession(session);
     // A workout going on stays on this phone until it is finished.
@@ -153,7 +207,7 @@ class DatabaseSessionStore implements SessionStore {
   Future<void> writeSession(Session session) => _db.transaction(() async {
     // One workout is a few dozen rows, so it is rewritten whole. The
     // transaction means a crash keeps either the old version or the new one.
-    await deleteSession(session.id);
+    await eraseSession(session.id);
     await _db
         .into(_db.sessions)
         .insert(
@@ -200,6 +254,16 @@ class DatabaseSessionStore implements SessionStore {
   });
 
   @override
-  Future<void> deleteSession(String id) =>
+  Future<void> deleteSession(String id) => _db.transaction(() async {
+    final finished = await (_db.select(
+      _db.sessions,
+    )..where((t) => t.id.equals(id) & t.endedAt.isNotNull())).getSingleOrNull();
+    await eraseSession(id);
+    // The account may have it, and so may other phones.
+    if (finished != null) await _db.markPending(RecordKind.session, id);
+  });
+
+  /// Deletes without telling the account.
+  Future<void> eraseSession(String id) =>
       (_db.delete(_db.sessions)..where((t) => t.id.equals(id))).go();
 }

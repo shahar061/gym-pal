@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/program_controller.dart';
@@ -8,6 +7,7 @@ import '../models/exercise.dart';
 import '../models/program.dart';
 import '../program_scope.dart';
 import '../theme/gym_theme.dart';
+import '../widgets/color_header.dart';
 import '../widgets/counts.dart';
 import '../widgets/loaded_bar.dart';
 import 'exercise_pool_screen.dart';
@@ -43,34 +43,34 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final workout = controller.workout(widget.workoutId);
     // Deleted: this screen is already on its way out.
     if (workout == null) return const Scaffold();
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: workout.color.onFill == GymColors.white
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        body: Column(
-          children: [
-            _Header(
-              workout: workout,
-              onEdit: () => _editWorkout(controller, workout),
+    return Scaffold(
+      body: Column(
+        children: [
+          ColorHeader(
+            color: workout.color,
+            title: workout.name,
+            corner: IconButton(
+              tooltip: 'Edit workout',
+              onPressed: () => _editWorkout(controller, workout),
+              icon: Icon(Icons.edit_rounded, color: workout.color.onFill),
             ),
-            Expanded(child: _exercises(controller, workout)),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => _addExercises(controller, workout),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add exercise'),
-                  ),
+          ),
+          Expanded(child: _exercises(controller, workout)),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _addExercises(controller, workout),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add exercise'),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -190,55 +190,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           action: SnackBarAction(label: 'Undo', onPressed: undo),
         ),
       );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.workout, required this.onEdit});
-
-  final Workout workout;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final onFill = workout.color.onFill;
-    return ColoredBox(
-      color: workout.color.fill,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  BackButton(color: onFill),
-                  IconButton(
-                    tooltip: 'Edit workout',
-                    onPressed: onEdit,
-                    icon: Icon(Icons.edit_rounded, color: onFill),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-                child: Text(
-                  workout.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: displayStyle(
-                    workout.name.length > 10 ? 34 : 56,
-                    color: onFill,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

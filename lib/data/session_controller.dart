@@ -309,6 +309,52 @@ class SessionController extends ChangeNotifier {
     _refreshAlert();
   }
 
+  // Looking back
+
+  /// A finished workout with its sets, or null if it was deleted.
+  Future<Session?> finished(String id) async {
+    await _saver.idle;
+    return _unsaved.containsKey(id) ? _unsaved[id] : _store.loadSession(id);
+  }
+
+  /// Every exercise ever logged, the last done first.
+  Future<List<ExerciseHistory>> exercises() async {
+    await _saver.idle;
+    return _store.loadExercises();
+  }
+
+  /// Saves a finished workout after its sets were corrected. Also brings back
+  /// one that was deleted.
+  void updateFinished(Session session) {
+    _history = [
+      for (final s in _history)
+        if (s.id != session.id) s,
+      session.summary,
+    ]..sort((a, b) => b.start.compareTo(a.start));
+    _save(session.id, session);
+    _refreshLastTime();
+  }
+
+  void deleteFinished(String id) {
+    _history = [
+      for (final s in _history)
+        if (s.id != id) s,
+    ];
+    _save(id, null);
+    _refreshLastTime();
+  }
+
+  /// The workout going on may show numbers from the one that changed.
+  Future<void> _refreshLastTime() async {
+    final session = _active;
+    if (session == null) return;
+    await _saver.idle;
+    final sets = await _store.lastSets(_exerciseIds(session));
+    if (_active?.id != session.id) return;
+    _lastTime = sets;
+    notifyListeners();
+  }
+
   // Saving
 
   late final _saver = Saver(
