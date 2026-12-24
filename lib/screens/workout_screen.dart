@@ -11,6 +11,7 @@ import '../widgets/color_header.dart';
 import '../widgets/counts.dart';
 import '../widgets/loaded_bar.dart';
 import 'exercise_pool_screen.dart';
+import 'exercise_screen.dart';
 import 'workout_form.dart';
 
 /// Edits one workout: its exercises, their order, sets, reps and rest.
@@ -320,13 +321,24 @@ class _ExerciseTile extends StatelessWidget {
                             )
                           : null,
                     ),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: GymColors.redText,
-                        padding: EdgeInsets.zero,
-                      ),
-                      onPressed: onRemove,
-                      child: const Text('Remove exercise'),
+                    Wrap(
+                      spacing: 16,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: () =>
+                              ExerciseScreen.open(context, planned.exercise.id),
+                          child: const Text('Muscles and progress'),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: GymColors.redText,
+                            padding: EdgeInsets.zero,
+                          ),
+                          onPressed: onRemove,
+                          child: const Text('Remove exercise'),
+                        ),
+                      ],
                     ),
                   ],
                 ),

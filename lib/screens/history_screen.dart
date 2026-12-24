@@ -10,10 +10,11 @@ import '../widgets/dates.dart';
 import '../widgets/form_sheet.dart';
 import '../widgets/history_loader.dart';
 import '../widgets/plate.dart';
+import '../widgets/muscle_week.dart';
 import 'exercise_screen.dart';
 import 'session_screen.dart';
 
-/// Finished workouts by day, or by exercise.
+/// Finished workouts by day, by exercise or by muscle.
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, required this.today, required this.sessions});
 
@@ -27,7 +28,7 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  bool _byExercise = false;
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -39,22 +40,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: Row(
           spacing: 8,
           children: [
-            for (final (label, byExercise) in [
-              ('Calendar', false),
-              ('Exercises', true),
-            ])
+            for (final (i, label) in const [
+              'Calendar',
+              'Exercises',
+              'Muscles',
+            ].indexed)
               ChoicePill(
                 label: label,
-                selected: byExercise == _byExercise,
-                onTap: () => setState(() => _byExercise = byExercise),
+                selected: i == _tab,
+                onTap: () => setState(() => _tab = i),
               ),
           ],
         ),
       ),
       Expanded(
-        child: _byExercise
-            ? const _Exercises()
-            : _Calendar(today: widget.today, sessions: widget.sessions),
+        child: switch (_tab) {
+          0 => _Calendar(today: widget.today, sessions: widget.sessions),
+          1 => const _Exercises(),
+          _ => MuscleWeek(today: widget.today, sessions: widget.sessions),
+        },
       ),
     ],
   );
@@ -182,18 +186,12 @@ class _CalendarState extends State<_Calendar> {
                   ),
                 ),
               ),
-              if (hasOlder || !current) ...[
-                IconButton(
-                  tooltip: 'Month before',
-                  onPressed: hasOlder ? () => _move(-1) : null,
-                  icon: const Icon(Icons.chevron_left_rounded, size: 32),
+              if (hasOlder || !current)
+                PeriodArrows(
+                  period: 'Month',
+                  onBefore: hasOlder ? () => _move(-1) : null,
+                  onAfter: current ? null : () => _move(1),
                 ),
-                IconButton(
-                  tooltip: 'Month after',
-                  onPressed: current ? null : () => _move(1),
-                  icon: const Icon(Icons.chevron_right_rounded, size: 32),
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 8),
