@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/session.dart';
@@ -10,7 +12,7 @@ class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key, required this.month, required this.sessions});
 
   final DateTime month;
-  final List<Session> sessions;
+  final List<SessionSummary> sessions;
 
   static const _months = [
     'January', 'February', 'March', 'April', 'May', 'June', 'July', //
@@ -57,7 +59,7 @@ class HistoryScreen extends StatelessWidget {
                   Expanded(child: Text(s.workoutName, style: displayStyle(20))),
                   Text(
                     '${_weekdays[s.start.weekday % 7]} ${s.start.day}, '
-                    '${s.length.inMinutes} min',
+                    '${math.max(1, s.length.inMinutes)} min',
                     style: text.bodyMedium!.copyWith(color: GymColors.muted),
                   ),
                 ],
@@ -68,13 +70,13 @@ class HistoryScreen extends StatelessWidget {
     );
   }
 
-  Widget _calendar(BuildContext context, List<Session> inMonth) {
+  Widget _calendar(BuildContext context, List<SessionSummary> inMonth) {
     final firstDay = MaterialLocalizations.of(context).firstDayOfWeekIndex;
     final leading =
         (DateTime(month.year, month.month).weekday - firstDay + 7) % 7;
     final days = DateTime(month.year, month.month + 1, 0).day;
     // Newest first, so the first match is the day's latest workout.
-    final byDay = <int, Session>{};
+    final byDay = <int, SessionSummary>{};
     for (final s in inMonth) {
       byDay.putIfAbsent(s.start.day, () => s);
     }
@@ -115,7 +117,7 @@ class HistoryScreen extends StatelessWidget {
     );
   }
 
-  Widget _day(int day, Session? session) {
+  Widget _day(int day, SessionSummary? session) {
     final label = Text(
       '$day',
       textScaler: TextScaler.noScaling,

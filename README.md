@@ -5,7 +5,7 @@ A Flutter app for Android and iOS: build a program out of workouts, then log eve
 - [Designs](https://claude.ai/artifact/BVmPNM9ChqwBRtURbBAZMj)
 - [Build plan](https://claude.ai/artifact/RwLqJXGadtBX2sBSuJwvFV)
 
-Phases 1 and 2 of 6 are built: the look, the main tabs, and the program builder. Programs are saved on the phone.
+Phases 1 to 3 of 6 are built: the look and main tabs, the program builder, and workout logging with a rest timer. Everything is saved on the phone and works without a signal.
 
 ## Run it
 
@@ -22,6 +22,7 @@ After changing the tables in `lib/data/database.dart`, raise `schemaVersion`, ad
 ```
 dart run build_runner build
 dart run drift_dev schema dump lib/data/database.dart drift_schemas/
+dart run drift_dev schema generate drift_schemas/ test/generated_migrations/
 ```
 
 ## Exercises

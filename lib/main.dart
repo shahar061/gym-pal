@@ -7,6 +7,9 @@ import 'data/database.dart';
 import 'data/exercise_pool.dart';
 import 'data/program_controller.dart';
 import 'data/program_store.dart';
+import 'data/rest_alert.dart';
+import 'data/session_controller.dart';
+import 'data/session_store.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -16,11 +19,17 @@ void main() {
       ], await rootBundle.loadString('assets/fonts/$font-OFL.txt'));
     }
   });
-  final store = DatabaseProgramStore(GymDatabase());
+  final db = GymDatabase();
+  final alert = NotificationRestAlert();
   runApp(
     GymPalApp(
-      load: () async =>
-          ProgramController.load(store, await loadBuiltInExercises(rootBundle)),
+      load: () async => (
+        program: await ProgramController.load(
+          DatabaseProgramStore(db),
+          await loadBuiltInExercises(rootBundle),
+        ),
+        sessions: await SessionController.load(DatabaseSessionStore(db), alert),
+      ),
     ),
   );
 }
