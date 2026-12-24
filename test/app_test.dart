@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_pal/app.dart';
 import 'package:gym_pal/data/program_controller.dart';
+import 'package:gym_pal/data/session_controller.dart';
 import 'package:gym_pal/models/session.dart';
 import 'package:gym_pal/screens/history_screen.dart';
 import 'package:gym_pal/theme/gym_theme.dart';
@@ -12,11 +13,22 @@ import 'fakes.dart';
 
 void main() {
   late ProgramController app;
+  late SessionController sessions;
+  late FakeSessionStore sessionStore;
+  late FakeRestAlert alert;
+
+  setUp(() {
+    sessionStore = FakeSessionStore();
+    alert = FakeRestAlert();
+  });
 
   Future<void> start(WidgetTester tester, {bool starter = true}) async {
     app = await ProgramController.load(FakeStore(), builtInExercises);
     if (starter) app.createStarterProgram();
-    await tester.pumpWidget(GymPalApp(load: () async => app));
+    sessions = await SessionController.load(sessionStore, alert);
+    await tester.pumpWidget(
+      GymPalApp(load: () async => (program: app, sessions: sessions)),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -144,7 +156,13 @@ void main() {
       GymPalApp(
         load: () async {
           if (tries++ == 0) throw StateError('locked');
-          return ProgramController.load(FakeStore(), builtInExercises);
+          return (
+            program: await ProgramController.load(
+              FakeStore(),
+              builtInExercises,
+            ),
+            sessions: await SessionController.load(sessionStore, alert),
+          );
         },
       ),
     );
@@ -156,7 +174,9 @@ void main() {
   testWidgets('history marks trained days of the shown month only', (
     tester,
   ) async {
-    Session push(DateTime start) => Session(
+    SessionSummary push(DateTime start) => SessionSummary(
+      id: '$start',
+      workoutId: 'push',
       workoutName: 'Push',
       color: PlateColor.red,
       start: start,
@@ -180,6 +200,88 @@ void main() {
     expect(find.text('Tu 22, 54 min'), findsOneWidget);
     // One in the calendar, one in the list.
     expect(find.byType(Plate), findsNWidgets(2));
+  });
+
+  testWidgets('a set is logged, rested from and finished', (tester) async {
+    await start(tester);
+    await tap(tester, find.text('Start'));
+    expect(find.text('Set 1 of 4'), findsOneWidget);
+    expect(find.text('Empty bar'), findsOneWidget);
+    await tap(tester, find.byTooltip('kg: more'));
+    await tap(tester, find.byTooltip('reps: less'));
+    expect(find.text('Load each side'), findsOneWidget);
+    await tap(tester, find.text('Log set'));
+    final logged = sessions.active!.exercises.first.logged.single;
+    expect((logged.kg, logged.reps), (22.5, 7));
+
+    // Resting, with an alert set for the end.
+    expect(find.bySemanticsLabel('2:30 left'), findsOneWidget);
+    expect(alert.at, sessions.active!.rest!.end);
+    expect(alert.next, 'Bench press, 22.5 kg for 7 reps');
+    await tap(tester, find.text('+15'));
+    expect(alert.at, sessions.active!.rest!.end);
+    await tester.pump(const Duration(seconds: 100));
+    await tester.pump(const Duration(seconds: 100));
+    expect(find.text('Set 2 of 4'), findsOneWidget);
+    // Not cancelled: it is what tells you.
+    expect(alert.at, isNotNull);
+
+    await tap(tester, find.text('22.5 × 7'));
+    await tester.enterText(find.byKey(const ValueKey('kg')), '60,5');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Save set'));
+    expect(find.text('60.5 × 7'), findsOneWidget);
+    expect(find.text('Closest you can load: 60 kg'), findsOneWidget);
+
+    await tap(tester, find.text('Finish'));
+    await tap(tester, find.text('Finish workout'));
+    expect(find.text('Push, done'), findsOneWidget);
+    expect(find.text('60.5 kg × 7'), findsOneWidget);
+    expect(alert.at, isNull);
+    await tap(tester, find.text('Done'));
+
+    // Today moved on, and history has the workout.
+    expect(find.bySemanticsLabel('Start Pull'), findsOneWidget);
+    await tap(tester, find.text('History'));
+    expect(find.text('1 workout so far'), findsOneWidget);
+  });
+
+  testWidgets('a workout goes on where it was when the app was closed', (
+    tester,
+  ) async {
+    await start(tester);
+    await tap(tester, find.text('Start'));
+    await tap(tester, find.text('Log set'));
+    await tester.pumpWidget(const SizedBox());
+    await start(tester);
+    expect(find.text('Skip rest'), findsOneWidget);
+    await tap(tester, find.text('Skip rest'));
+    expect(find.text('Set 2 of 4'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 16 sets logged'), findsOneWidget);
+    await tap(tester, find.text('Resume'));
+    expect(find.text('Set 2 of 4'), findsOneWidget);
+  });
+
+  testWidgets('a discarded workout can be brought back', (tester) async {
+    await start(tester);
+    await tap(tester, find.text('Start'));
+    await tap(tester, find.text('Log set'));
+    await tap(tester, find.text('Skip rest'));
+    await tap(tester, find.text('Finish'));
+    await tap(tester, find.text('Discard workout'));
+    expect(sessions.active, isNull);
+    expect(sessionStore.sessions, isEmpty);
+    await tap(tester, find.text('Undo'));
+    expect(sessions.active!.loggedCount, 1);
+    expect(sessionStore.sessions, hasLength(1));
+  });
+
+  testWidgets('another workout can be done today', (tester) async {
+    await start(tester);
+    await tap(tester, find.text('Legs').first);
+    expect(find.bySemanticsLabel('Start Legs'), findsOneWidget);
   });
 
   for (final (name, size, scale) in [
@@ -207,6 +309,28 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       await tap(tester, find.text('Add exercise'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tap(tester, find.text('Today'));
+      await tap(tester, find.text('Start'));
+      alert.allowed = false;
+      await tap(tester, find.text('Log set'));
+      expect(find.text('Alert me when rest is over'), findsOneWidget);
+      await tap(tester, find.text('Skip rest'));
+      await tap(tester, find.text('Finish'));
+      await tap(tester, find.text('Keep going'));
+      // The longest name, without a barbell.
+      sessions.select(sessions.active!.exercises[2].id);
+      await tester.pumpAndSettle();
+      while (sessions.active!.current != null) {
+        sessions.logSet(102.25, 12);
+      }
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('See your workout'));
+      await tap(tester, find.text('Done'));
       expect(tester.takeException(), isNull);
     });
   }
@@ -226,6 +350,23 @@ void main() {
     await tap(tester, find.text('Push').last);
     await check();
     await tap(tester, find.text('Add exercise'));
+    await check();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.text('Today'));
+    alert.allowed = false;
+    await tap(tester, find.text('Start'));
+    await check();
+    await tap(tester, find.text('Log set'));
+    await check();
+    await tap(tester, find.text('Skip rest'));
+    await check();
+    await tap(tester, find.text('Finish'));
+    await check();
+    await tap(tester, find.text('Finish workout'));
     await check();
     handle.dispose();
   });

@@ -1,26 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/program_controller.dart';
+import 'data/session_controller.dart';
+import 'models/program.dart';
 import 'program_scope.dart';
 import 'screens/history_screen.dart';
 import 'screens/program_screen.dart';
 import 'screens/today_screen.dart';
+import 'screens/train_screen.dart';
+import 'session_scope.dart';
 import 'theme/gym_theme.dart';
 import 'widgets/message_view.dart';
 import 'widgets/pill_nav.dart';
+import 'widgets/save_failed_banner.dart';
+
+/// Everything the app reads from storage when it opens.
+typedef GymData = ({ProgramController program, SessionController sessions});
 
 class GymPalApp extends StatefulWidget {
   const GymPalApp({super.key, required this.load});
 
-  /// Opens the saved program. Called again if the user retries.
-  final Future<ProgramController> Function() load;
+  /// Opens what is saved. Called again if the user retries.
+  final Future<GymData> Function() load;
 
   @override
   State<GymPalApp> createState() => _GymPalAppState();
 }
 
 class _GymPalAppState extends State<GymPalApp> {
-  late Future<ProgramController> _loading = widget.load();
+  late Future<GymData> _loading = widget.load();
 
   void _retry() => setState(() {
     _loading = widget.load();
@@ -31,11 +39,14 @@ class _GymPalAppState extends State<GymPalApp> {
     return FutureBuilder(
       future: _loading,
       builder: (context, snapshot) {
-        final controller = snapshot.data;
-        if (controller != null) {
+        final data = snapshot.data;
+        if (data != null) {
           return ProgramScope(
-            controller: controller,
-            child: _app(const HomeShell()),
+            controller: data.program,
+            child: SessionScope(
+              controller: data.sessions,
+              child: _app(const HomeShell()),
+            ),
           );
         }
         final failed =
@@ -45,10 +56,10 @@ class _GymPalAppState extends State<GymPalApp> {
           Scaffold(
             body: failed
                 ? MessageView(
-                    title: 'Your program didn’t open',
+                    title: 'Gym pal didn’t open',
                     message:
-                        'It is still saved on this phone. Try again, or close '
-                        'the app and reopen it.',
+                        'Your program and workouts are still saved on this '
+                        'phone. Try again, or close the app and reopen it.',
                     actions: [
                       FilledButton(
                         onPressed: _retry,
@@ -84,26 +95,54 @@ class _HomeShellState extends State<HomeShell> {
 
   int _tab = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // Closed in the middle of a workout: go straight back to it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && SessionScope.of(context).active != null) _train();
+    });
+  }
+
+  void _train() =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const TrainScreen()));
+
+  Future<void> _start(Workout workout) async {
+    final sessions = SessionScope.of(context);
+    if (sessions.active != null) return _train();
+    await sessions.start(workout);
+    if (mounted) _train();
+  }
+
   void _open(int tab) => setState(() => _tab = tab);
 
   @override
   Widget build(BuildContext context) {
     final controller = ProgramScope.of(context);
+    final sessions = SessionScope.of(context);
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            if (controller.saveFailed) const _SaveFailedBanner(),
+            if (controller.saveFailed || sessions.saveFailed)
+              const SaveFailedBanner(),
             Expanded(
               child: IndexedStack(
                 index: _tab,
                 children: [
                   TodayScreen(
                     program: controller.program,
+                    sessions: sessions,
+                    onStart: _start,
+                    onResume: _train,
                     onOpenProgram: () => _open(_programTab),
                   ),
                   const ProgramScreen(),
-                  HistoryScreen(month: DateTime.now(), sessions: const []),
+                  HistoryScreen(
+                    month: DateTime.now(),
+                    sessions: sessions.history,
+                  ),
                 ],
               ),
             ),
@@ -113,27 +152,6 @@ class _HomeShellState extends State<HomeShell> {
               onSelected: _open,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SaveFailedBanner extends StatelessWidget {
-  const _SaveFailedBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        width: double.infinity,
-        color: GymColors.red,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        child: const Text(
-          'Your last change isn’t saved. Check that your phone has free '
-          'space, then make any change to try again.',
-          style: TextStyle(fontSize: 16, color: GymColors.white),
         ),
       ),
     );

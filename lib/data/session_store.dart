@@ -1,0 +1,184 @@
+import 'package:drift/drift.dart';
+
+import '../models/session.dart';
+import 'database.dart';
+
+/// Where workouts being done and finished ones are kept.
+abstract interface class SessionStore {
+  /// The workout that was going on when the app closed.
+  Future<Session?> loadActive();
+
+  /// Finished workouts, newest first.
+  Future<List<SessionSummary>> loadSummaries();
+
+  /// The sets from the last finished workout with each exercise, by exercise
+  /// id. Exercises never logged are left out.
+  Future<Map<String, List<LoggedSet>>> lastSets(Set<String> exerciseIds);
+
+  Future<void> saveSession(Session session);
+
+  Future<void> deleteSession(String id);
+}
+
+class DatabaseSessionStore implements SessionStore {
+  DatabaseSessionStore(this._db);
+
+  final GymDatabase _db;
+
+  @override
+  Future<Session?> loadActive() async {
+    final row =
+        await (_db.select(_db.sessions)
+              ..where((t) => t.endedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.desc(t.startedAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (row == null) return null;
+    final exercises =
+        await (_db.select(_db.sessionExercises)
+              ..where((t) => t.sessionId.equals(row.id))
+              ..orderBy([(t) => OrderingTerm(expression: t.position)]))
+            .get();
+    final sets = {for (final e in exercises) e.id: await _setsOf(e.id)};
+    final (restEndsAt, restSeconds) = (row.restEndsAt, row.restSeconds);
+    return Session(
+      id: row.id,
+      workoutId: row.workoutId,
+      workoutName: row.workoutName,
+      color: row.color,
+      start: row.startedAt,
+      currentId: row.currentId,
+      rest: restEndsAt == null || restSeconds == null
+          ? null
+          : Rest(
+              end: DateTime.fromMillisecondsSinceEpoch(restEndsAt),
+              total: Duration(seconds: restSeconds),
+            ),
+      exercises: [
+        for (final e in exercises)
+          SessionExercise(
+            id: e.id,
+            exerciseId: e.exerciseId,
+            name: e.name,
+            equipment: e.equipment,
+            sets: e.sets,
+            minReps: e.minReps,
+            maxReps: e.maxReps,
+            rest: Duration(seconds: e.restSeconds),
+            logged: sets[e.id]!,
+          ),
+      ],
+    );
+  }
+
+  Future<List<LoggedSet>> _setsOf(String sessionExerciseId) async => [
+    for (final s
+        in await (_db.select(_db.loggedSets)
+              ..where((t) => t.sessionExerciseId.equals(sessionExerciseId))
+              ..orderBy([(t) => OrderingTerm(expression: t.position)]))
+            .get())
+      LoggedSet(kg: s.kg, reps: s.reps, at: s.loggedAt),
+  ];
+
+  @override
+  Future<List<SessionSummary>> loadSummaries() async => [
+    for (final row
+        in await (_db.select(_db.sessions)
+              ..where((t) => t.endedAt.isNotNull())
+              ..orderBy([(t) => OrderingTerm.desc(t.startedAt)]))
+            .get())
+      SessionSummary(
+        id: row.id,
+        workoutId: row.workoutId,
+        workoutName: row.workoutName,
+        color: row.color,
+        start: row.startedAt,
+        length: row.endedAt!.difference(row.startedAt),
+      ),
+  ];
+
+  @override
+  Future<Map<String, List<LoggedSet>>> lastSets(Set<String> exerciseIds) async {
+    final found = <String, List<LoggedSet>>{};
+    for (final id in exerciseIds) {
+      final e = _db.sessionExercises;
+      final last =
+          await (_db.select(e).join([
+                  innerJoin(
+                    _db.sessions,
+                    _db.sessions.id.equalsExp(e.sessionId),
+                  ),
+                ])
+                ..where(
+                  e.exerciseId.equals(id) &
+                      _db.sessions.endedAt.isNotNull() &
+                      existsQuery(
+                        _db.select(_db.loggedSets)
+                          ..where((s) => s.sessionExerciseId.equalsExp(e.id)),
+                      ),
+                )
+                ..orderBy([
+                  OrderingTerm.desc(_db.sessions.startedAt),
+                  OrderingTerm(expression: e.position),
+                ])
+                ..limit(1))
+              .getSingleOrNull();
+      if (last != null) found[id] = await _setsOf(last.readTable(e).id);
+    }
+    return found;
+  }
+
+  @override
+  Future<void> saveSession(Session session) => _db.transaction(() async {
+    // One workout is a few dozen rows, so it is rewritten whole. The
+    // transaction means a crash keeps either the old version or the new one.
+    await deleteSession(session.id);
+    await _db
+        .into(_db.sessions)
+        .insert(
+          SessionsCompanion.insert(
+            id: session.id,
+            workoutId: session.workoutId,
+            workoutName: session.workoutName,
+            color: session.color,
+            startedAt: session.start,
+            endedAt: Value(session.end),
+            currentId: Value(session.currentId),
+            restEndsAt: Value(session.rest?.end.millisecondsSinceEpoch),
+            restSeconds: Value(session.rest?.total.inSeconds),
+          ),
+        );
+    await _db.batch((batch) {
+      batch.insertAll(_db.sessionExercises, [
+        for (final (i, e) in session.exercises.indexed)
+          SessionExercisesCompanion.insert(
+            id: e.id,
+            sessionId: session.id,
+            exerciseId: e.exerciseId,
+            name: e.name,
+            equipment: e.equipment,
+            position: i,
+            sets: e.sets,
+            minReps: e.minReps,
+            maxReps: e.maxReps,
+            restSeconds: e.rest.inSeconds,
+          ),
+      ]);
+      batch.insertAll(_db.loggedSets, [
+        for (final e in session.exercises)
+          for (final (i, s) in e.logged.indexed)
+            LoggedSetsCompanion.insert(
+              sessionExerciseId: e.id,
+              position: i,
+              kg: s.kg,
+              reps: s.reps,
+              loggedAt: s.at,
+            ),
+      ]);
+    });
+  });
+
+  @override
+  Future<void> deleteSession(String id) =>
+      (_db.delete(_db.sessions)..where((t) => t.id.equals(id))).go();
+}

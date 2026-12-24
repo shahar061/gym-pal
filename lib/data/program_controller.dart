@@ -5,6 +5,7 @@ import '../models/exercise.dart';
 import '../models/program.dart';
 import '../theme/gym_theme.dart';
 import 'program_store.dart';
+import 'saver.dart';
 import 'starter_program.dart';
 
 /// Holds the program being edited. Every change shows at once and is then
@@ -170,71 +171,41 @@ class ProgramController extends ChangeNotifier {
 
   // Saving
 
-  /// True when the last change is on screen but not in storage.
-  bool get saveFailed => _saveFailed;
-  bool _saveFailed = false;
-
+  late final _saver = Saver(write: _write, onChanged: notifyListeners);
   bool _programUnsaved = false;
   final _exercisesUnsaved = <String, Exercise>{};
-  Future<void>? _saving;
+
+  /// True when the last change is on screen but not in storage.
+  bool get saveFailed => _saver.failed;
 
   void _setProgram(Program? program) {
     _program = program;
     _programUnsaved = true;
-    _save();
+    notifyListeners();
+    _saver.save();
   }
 
   void _saveExercise(Exercise exercise) {
     _exercisesUnsaved[exercise.id] = exercise;
-    _save();
-  }
-
-  void _save() {
     notifyListeners();
-    _saving ??= _drain().whenComplete(() => _saving = null);
+    _saver.save();
   }
 
-  /// Writes one change at a time. Changes made during a write are merged into
-  /// the next one, so quick taps on a stepper don't pile up.
-  Future<void> _drain() async {
-    // Let the current edit finish, so edits made together are saved together.
-    await null;
-    try {
-      while (_programUnsaved || _exercisesUnsaved.isNotEmpty) {
-        while (_exercisesUnsaved.isNotEmpty) {
-          final exercise = _exercisesUnsaved.values.first;
-          await _store.saveCustomExercise(exercise);
-          if (_exercisesUnsaved[exercise.id] == exercise) {
-            _exercisesUnsaved.remove(exercise.id);
-          }
-        }
-        if (_programUnsaved) {
-          _programUnsaved = false;
-          try {
-            await _store.saveProgram(_program);
-          } catch (_) {
-            _programUnsaved = true;
-            rethrow;
-          }
-        }
+  Future<void> _write() async {
+    for (final exercise in [..._exercisesUnsaved.values]) {
+      await _store.saveCustomExercise(exercise);
+      if (_exercisesUnsaved[exercise.id] == exercise) {
+        _exercisesUnsaved.remove(exercise.id);
       }
-      _setSaveFailed(false);
-    } catch (error, stack) {
-      // What is unsaved stays marked, so the next change tries it again.
-      FlutterError.reportError(
-        FlutterErrorDetails(exception: error, stack: stack, library: 'gym_pal'),
-      );
-      _setSaveFailed(true);
     }
-  }
-
-  void _setSaveFailed(bool failed) {
-    if (_saveFailed == failed) return;
-    _saveFailed = failed;
-    notifyListeners();
+    if (_programUnsaved) {
+      final program = _program;
+      await _store.saveProgram(program);
+      if (identical(program, _program)) _programUnsaved = false;
+    }
   }
 
   /// Completes once everything so far has been written or has failed.
   @visibleForTesting
-  Future<void> get saved => _saving ?? Future.value();
+  Future<void> get saved => _saver.idle;
 }

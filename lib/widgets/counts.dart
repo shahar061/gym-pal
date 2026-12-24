@@ -21,3 +21,11 @@ String planSummary(PlannedExercise e) {
 /// "2:30"
 String clockTime(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// "82.5"
+String kgText(double kg) =>
+    kg.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+/// "82.5 kg for 8 reps", or "8 reps" without weight.
+String setText(double kg, int reps) =>
+    kg == 0 ? count(reps, 'rep') : '${kgText(kg)} kg for ${count(reps, 'rep')}';
