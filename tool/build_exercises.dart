@@ -8,24 +8,25 @@ import 'dart:io';
 /// Stretches and cardio can't be logged as weight and reps.
 const skipped = {'stretching', 'cardio'};
 
+/// Our name for each muscle, and the group it is listed under.
 const muscles = {
-  'chest': 'chest',
-  'lats': 'back',
-  'middle back': 'back',
-  'lower back': 'back',
-  'traps': 'back',
-  'neck': 'shoulders',
-  'shoulders': 'shoulders',
-  'biceps': 'arms',
-  'triceps': 'arms',
-  'forearms': 'arms',
-  'quadriceps': 'legs',
-  'hamstrings': 'legs',
-  'glutes': 'legs',
-  'calves': 'legs',
-  'adductors': 'legs',
-  'abductors': 'legs',
-  'abdominals': 'core',
+  'chest': ('chest', 'chest'),
+  'lats': ('lats', 'back'),
+  'middle back': ('upperBack', 'back'),
+  'lower back': ('lowerBack', 'back'),
+  'traps': ('traps', 'back'),
+  'neck': ('neck', 'shoulders'),
+  'shoulders': ('shoulders', 'shoulders'),
+  'biceps': ('biceps', 'arms'),
+  'triceps': ('triceps', 'arms'),
+  'forearms': ('forearms', 'arms'),
+  'quadriceps': ('quads', 'legs'),
+  'hamstrings': ('hamstrings', 'legs'),
+  'glutes': ('glutes', 'legs'),
+  'calves': ('calves', 'legs'),
+  'adductors': ('innerThighs', 'legs'),
+  'abductors': ('outerHips', 'legs'),
+  'abdominals': ('abs', 'core'),
 };
 
 const equipment = {
@@ -134,6 +135,18 @@ String sentenceCase(String name) {
   });
 }
 
+List<String> _names(Object? source) => [
+  for (final m in source as List) muscles[m]!.$1,
+];
+
+List<String> _helping(Map<String, dynamic> e) {
+  final main = _names(e['primaryMuscles']);
+  return [
+    for (final m in _names(e['secondaryMuscles']))
+      if (!main.contains(m)) m,
+  ];
+}
+
 void main(List<String> args) {
   final source = (jsonDecode(File(args.single).readAsStringSync()) as List)
       .cast<Map<String, dynamic>>()
@@ -153,7 +166,10 @@ void main(List<String> args) {
         'name': popular[e['name']] ?? sentenceCase(e['name'] as String),
         'muscle':
             muscleFixes[e['name']] ??
-            muscles[(e['primaryMuscles'] as List).first]!,
+            muscles[(e['primaryMuscles'] as List).first]!.$2,
+        'main': _names(e['primaryMuscles']),
+        if (_helping(e) case final helping when helping.isNotEmpty)
+          'helping': helping,
         'equipment': equipment[e['equipment']] ?? 'Other',
         if (popular.containsKey(e['name'])) 'rank': order.indexOf(e['name']),
       },

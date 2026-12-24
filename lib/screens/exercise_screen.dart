@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/exercise.dart';
 import '../models/session.dart';
 import '../program_scope.dart';
 import '../theme/gym_theme.dart';
+import '../widgets/body_figure.dart';
 import '../widgets/counts.dart';
 import '../widgets/dates.dart';
 import '../widgets/history_loader.dart';
@@ -10,7 +12,7 @@ import '../widgets/plate.dart';
 import '../widgets/progress_chart.dart';
 import 'session_screen.dart';
 
-/// How one exercise has moved over time.
+/// The muscles an exercise trains and how it has moved over time.
 class ExerciseScreen extends StatelessWidget {
   const ExerciseScreen({super.key, required this.exerciseId});
 
@@ -40,13 +42,7 @@ class ExerciseScreen extends StatelessWidget {
             ),
             Expanded(
               child: history == null
-                  ? Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'No sets left of this exercise.',
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    )
+                  ? _notDone(context)
                   : _history(context, history),
             ),
           ],
@@ -55,9 +51,39 @@ class ExerciseScreen extends StatelessWidget {
     ),
   );
 
+  Widget _notDone(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final exercise = ProgramScope.of(context).exercise(exerciseId);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        if (exercise != null) ...[
+          _name(exercise.name),
+          const SizedBox(height: 6),
+          Text(exercise.equipment, style: text.bodyLarge),
+          const SizedBox(height: 22),
+          _Muscles(exercise: exercise, color: GymColors.ink, height: 366),
+          const SizedBox(height: 26),
+        ],
+        Text(
+          'Log a set and your progress shows up here.',
+          style: text.bodyMedium!.copyWith(color: GymColors.muted),
+        ),
+      ],
+    );
+  }
+
+  Widget _name(String name) =>
+      Text(name, style: displayStyle(name.length > 14 ? 30 : 40));
+
   Widget _history(BuildContext context, ExerciseHistory history) {
     final text = Theme.of(context).textTheme;
-    final name = ProgramScope.of(context).nameOf(exerciseId) ?? history.name;
+    final exercise = ProgramScope.of(context).exercise(exerciseId);
     final logs = history.logs;
     return ListView.builder(
       padding: EdgeInsets.only(
@@ -74,11 +100,16 @@ class ExerciseScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        name,
-                        style: displayStyle(name.length > 14 ? 30 : 40),
-                      ),
-                      const SizedBox(height: 18),
+                      _name(exercise?.name ?? history.name),
+                      const SizedBox(height: 16),
+                      if (exercise != null) ...[
+                        _Muscles(
+                          exercise: exercise,
+                          color: history.best.color.fill,
+                          height: 300,
+                        ),
+                        const SizedBox(height: 18),
+                      ],
                       _BestSet(log: history.best),
                       const SizedBox(height: 26),
                       Text(
@@ -100,6 +131,66 @@ class ExerciseScreen extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The body figure, with the names of the muscles below it.
+class _Muscles extends StatelessWidget {
+  const _Muscles({
+    required this.exercise,
+    required this.color,
+    required this.height,
+  });
+
+  final Exercise exercise;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 6,
+    children: [
+      BodyFigure.exercise(exercise, color: color, height: height),
+      const SizedBox(height: 4),
+      _row(context, 'Main', exercise.main, color),
+      if (exercise.helping.isNotEmpty)
+        _row(context, 'Helping', exercise.helping, helpingColor(color)),
+    ],
+  );
+
+  Widget _row(
+    BuildContext context,
+    String title,
+    List<BodyMuscle> muscles,
+    Color color,
+  ) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: CircleAvatar(radius: 10, backgroundColor: color),
+      ),
+      Expanded(
+        child: Text.rich(
+          TextSpan(
+            text: '$title ',
+            style: const TextStyle(color: GymColors.muted),
+            children: [
+              TextSpan(
+                text: muscleList(muscles, sentence: true),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: GymColors.ink,
+                ),
+              ),
+            ],
+          ),
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ),
+    ],
+  );
 }
 
 /// The best set ever, on a slab in the color of its workout.

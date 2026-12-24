@@ -39,11 +39,14 @@ class ProgramController extends ChangeNotifier {
     ..._builtIn,
   ];
 
+  /// Also finds the user's deleted exercises. Null when it isn't on this phone.
+  Exercise? exercise(String id) =>
+      _custom.where((e) => e.id == id).firstOrNull ?? _builtInById[id];
+
+  late final _builtInById = {for (final e in _builtIn) e.id: e};
+
   /// What an exercise is called now, or null when it isn't on this phone.
-  String? nameOf(String exerciseId) => [
-    ..._custom,
-    ..._builtIn,
-  ].where((e) => e.id == exerciseId).firstOrNull?.name;
+  String? nameOf(String exerciseId) => exercise(exerciseId)?.name;
 
   Workout? workout(String id) =>
       _program?.workouts.where((w) => w.id == id).firstOrNull;

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_pal/app.dart';
 import 'package:drift/native.dart';
@@ -275,6 +276,71 @@ void main() {
     expect(sessionStore.sessions, hasLength(2));
   });
 
+  testWidgets('history shows the muscles of each week', (tester) async {
+    Future<void> doWorkout(int index, DateTime at) =>
+        withClock(Clock.fixed(at), () async {
+          await sessions.start(app.program!.workouts[index]);
+          for (var e = sessions.active!.current; e != null;) {
+            sessions.logSet(20, 8);
+            e = sessions.active!.current;
+          }
+          sessions.finish();
+        });
+    await start(tester);
+    final now = clock.now();
+    final lastWeek = DateTime(now.year, now.month, now.day - 7, 12);
+    await doWorkout(0, lastWeek);
+    await doWorkout(2, lastWeek.add(const Duration(hours: 2)));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('History'));
+    await tap(tester, find.text('Muscles'));
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.textContaining('light up here'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Week before'));
+    expect(find.text('Last week'), findsOneWidget);
+    expect(find.textContaining('2 workouts'), findsOneWidget);
+    expect(
+      find.text('Traps, upper back, lats, biceps, forearms and abs'),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Hamstrings'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Quads'), findsOneWidget);
+    expect(find.text('8 sets'), findsOneWidget);
+    // It only helped, so it has no sets of its own.
+    expect(find.text('Glutes'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byTooltip('Week after'),
+      -100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tap(tester, find.byTooltip('Week after'));
+    expect(find.text('This week'), findsOneWidget);
+  });
+
+  testWidgets('an exercise shows its muscles before it was ever done', (
+    tester,
+  ) async {
+    await start(tester);
+    await tap(tester, find.text('Program'));
+    await tap(tester, find.text('Push').last);
+    await tap(tester, find.text('Add exercise'));
+    await tap(tester, find.byTooltip('About Bench press'));
+    expect(find.textContaining('Shoulders and triceps'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Trains chest, helped by shoulders and triceps'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Looking didn't pick it.
+    expect(find.text('Pick exercises to add'), findsOneWidget);
+  });
+
   testWidgets('a set is logged, rested from and finished', (tester) async {
     await start(tester);
     await tap(tester, find.text('Start'));
@@ -421,6 +487,9 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       await tap(tester, find.text('Add exercise'));
+      await tap(tester, find.byTooltip('About Bench press'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();
@@ -452,6 +521,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tap(tester, find.text('Exercises'));
+      await tap(tester, find.text('Muscles'));
       expect(tester.takeException(), isNull);
     });
   }
@@ -479,6 +549,10 @@ void main() {
     await check();
     await tap(tester, find.text('Add exercise'));
     await check();
+    await tap(tester, find.byTooltip('About Bench press'));
+    await check();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
@@ -498,6 +572,8 @@ void main() {
     await check();
     await tap(tester, find.text('Done'));
     await tap(tester, find.text('History'));
+    await check();
+    await tap(tester, find.text('Muscles'));
     await check();
     await tap(tester, find.text('Exercises'));
     await check();

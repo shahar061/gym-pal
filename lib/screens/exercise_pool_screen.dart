@@ -8,6 +8,7 @@ import '../theme/gym_theme.dart';
 import '../widgets/counts.dart';
 import '../widgets/form_sheet.dart';
 import 'exercise_form.dart';
+import 'exercise_screen.dart';
 
 /// Picks exercises to add to a workout. Pops with the ones picked, in the order
 /// they were tapped.
@@ -267,6 +268,11 @@ class _ExerciseRow extends StatelessWidget {
               ),
             ),
           ),
+        ),
+        IconButton(
+          tooltip: 'About ${exercise.name}',
+          onPressed: () => ExerciseScreen.open(context, exercise.id),
+          icon: const Icon(Icons.info_outline_rounded, color: GymColors.ink),
         ),
         if (onEdit != null)
           IconButton(

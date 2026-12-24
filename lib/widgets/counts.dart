@@ -1,3 +1,4 @@
+import '../models/exercise.dart';
 import '../models/program.dart';
 import '../models/session.dart';
 
@@ -7,6 +8,20 @@ String count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
 String workoutCounts(Workout w) => w.exercises.isEmpty
     ? 'No exercises yet'
     : '${count(w.exercises.length, 'exercise')}, ${count(w.setCount, 'set')}';
+
+/// "traps, lats and biceps", from the top of the body down. Starts with a
+/// capital as a [sentence].
+String muscleList(Iterable<BodyMuscle> muscles, {bool sentence = false}) {
+  final names = [
+    for (final m in BodyMuscle.values)
+      if (muscles.contains(m)) m.label.toLowerCase(),
+  ];
+  if (names.isEmpty) return '';
+  final text = names.length == 1
+      ? names.single
+      : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+  return sentence ? text[0].toUpperCase() + text.substring(1) : text;
+}
 
 /// "3 sets of 8 to 12, rest 1:30"
 String planSummary(PlannedExercise e) {

@@ -38,7 +38,7 @@ The access rules have their own test, `supabase/tests/accounts.sql`, which runs 
 
 ## Exercises
 
-The built-in pool comes from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), which is in the public domain. Stretches and cardio are left out. Never change an exercise's id: saved programs point to it. To rebuild the list from that project's `dist/exercises.json`:
+The built-in pool comes from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), which is in the public domain. Stretches and cardio are left out. The app keeps each exercise's main and helping muscles for the body figure. Never change an exercise's id: saved programs point to it. To rebuild the list from that project's `dist/exercises.json`:
 
 ```
 dart run tool/build_exercises.dart path/to/exercises.json
