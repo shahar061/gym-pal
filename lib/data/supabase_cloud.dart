@@ -9,7 +9,7 @@ import 'cloud.dart';
 /// The server, or [NoCloud] in a build without one.
 Future<Cloud> openCloud() async {
   // On an iPhone, Google sign-in also needs Apple sign-in beside it.
-  if (Config.supabaseUrl.isEmpty || !Platform.isAndroid) return const NoCloud();
+  if (!Config.isComplete || !Platform.isAndroid) return const NoCloud();
   await Supabase.initialize(
     url: Config.supabaseUrl,
     publishableKey: Config.supabaseKey,
