@@ -10,7 +10,8 @@ abstract final class Config {
 
   /// The client ID of type "Web application". Google hands out tokens for the
   /// server that this one stands for.
-  static const googleServerClientId = '';
+  static const googleServerClientId =
+      '552031162851-kq0ab5euoosp4pco6dcmiul94if8c4rg.apps.googleusercontent.com';
 
   static bool get isComplete =>
       supabaseUrl.isNotEmpty &&
