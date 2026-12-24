@@ -1,0 +1,78 @@
+# Builds the app as an installable Android APK and attaches it to a GitHub
+# pre-release, so it can be downloaded and installed straight from a phone.
+#   main            -> release "android-latest"
+#   a pull request  -> release "android-pr-<number>"
+#   manual run      -> release "android-<branch>"
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Fork PRs get no write token, so skip them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Stops here when the secrets are missing: an APK signed with another key
+      # would not install over the last one.
+      - name: Write the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::Missing repository secret ANDROID_$v (see the README)."; exit 1; }
+          done
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/test-builds.jks
+          printf 'storeFile=test-builds.jks\nstorePassword=%s\nkeyAlias=testbuilds\nkeyPassword=%s\n' \
+            "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+
+      - name: Build APK
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: Publish to a GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          case "${{ github.event_name }}" in
+            push) TAG=android-latest ;;
+            pull_request) TAG=android-pr-${{ github.event.pull_request.number }} ;;
+            *) TAG=android-$(echo "$REF_NAME" | tr '/' '-') ;;
+          esac
+          SHA=${{ github.event.pull_request.head.sha || github.sha }}
+          APK=gym-pal-${TAG#android-}-${{ github.run_number }}.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "$APK" --prerelease --target "$SHA" \
+            --title "Android test build: ${TAG#android-} #${{ github.run_number }}" \
+            --notes "Built from ${SHA::7}. On your Android phone, tap the .apk below to download it, then open it to install (allow installs from your browser the first time)."
+          echo "### [Download the APK](https://github.com/${{ github.repository }}/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
