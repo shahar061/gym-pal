@@ -1,24 +1,30 @@
 name: gym_pal
 description: Build a workout program and log every set.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.0
 
 dependencies:
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
   material_ui: ^1.14.0
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
 
 flutter:
   uses-material-design: true
   assets:
+    - assets/data/exercises.json
     - assets/fonts/DelaGothicOne-OFL.txt
     - assets/fonts/Onest-OFL.txt
   fonts:
