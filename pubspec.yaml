@@ -1,7 +1,7 @@
 name: gym_pal
 description: Build a workout program and log every set.
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.14.0
@@ -13,7 +13,9 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_local_notifications: ^23.2.0
+  google_sign_in: ^7.2.0
   material_ui: ^1.14.0
+  supabase_flutter: ^2.18.6
   timezone: ^0.11.2
   uuid: ^4.7.0
 

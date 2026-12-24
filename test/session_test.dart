@@ -3,11 +3,13 @@ import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_pal/data/cloud.dart';
 import 'package:gym_pal/data/database.dart';
 import 'package:gym_pal/data/program_controller.dart';
 import 'package:gym_pal/data/program_store.dart';
 import 'package:gym_pal/data/session_controller.dart';
 import 'package:gym_pal/data/session_store.dart';
+import 'package:gym_pal/data/sync_store.dart';
 import 'package:gym_pal/models/plates.dart';
 import 'package:gym_pal/models/program.dart';
 import 'package:gym_pal/models/session.dart';
@@ -41,7 +43,11 @@ void main() {
     programs.createStarterProgram();
     program = programs.program!;
   });
-  tearDown(() => db.close());
+  tearDown(() async {
+    // Let the last changes be written first.
+    await pumpEventQueue();
+    await db.close();
+  });
 
   Future<SessionController> open() =>
       SessionController.load(DatabaseSessionStore(db), alert);
@@ -223,10 +229,13 @@ void main() {
         "VALUES ('w', 'p', 'Push', 'red', 0)",
       );
     final upgraded = GymDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(upgraded, 2);
+    await verifier.migrateAndValidate(upgraded, 3);
     final saved = await DatabaseProgramStore(upgraded).loadProgram({});
     expect(saved!.name, 'My split');
     expect(saved.workouts.single.name, 'Push');
+    // It still has to go to an account.
+    final pending = await SyncStore(upgraded).pending();
+    expect(pending.single.kind, RecordKind.program);
     await upgraded.close();
   });
 }

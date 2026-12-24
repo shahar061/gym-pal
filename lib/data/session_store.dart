@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../models/session.dart';
+import 'cloud.dart';
 import 'database.dart';
 
 /// Where workouts being done and finished ones are kept.
@@ -33,7 +34,17 @@ class DatabaseSessionStore implements SessionStore {
               ..orderBy([(t) => OrderingTerm.desc(t.startedAt)])
               ..limit(1))
             .getSingleOrNull();
-    if (row == null) return null;
+    return row == null ? null : _read(row);
+  }
+
+  Future<Session?> loadSession(String id) async {
+    final row = await (_db.select(
+      _db.sessions,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    return row == null ? null : _read(row);
+  }
+
+  Future<Session> _read(SessionRow row) async {
     final exercises =
         await (_db.select(_db.sessionExercises)
               ..where((t) => t.sessionId.equals(row.id))
@@ -47,6 +58,7 @@ class DatabaseSessionStore implements SessionStore {
       workoutName: row.workoutName,
       color: row.color,
       start: row.startedAt,
+      end: row.endedAt,
       currentId: row.currentId,
       rest: restEndsAt == null || restSeconds == null
           ? null
@@ -130,6 +142,15 @@ class DatabaseSessionStore implements SessionStore {
 
   @override
   Future<void> saveSession(Session session) => _db.transaction(() async {
+    await writeSession(session);
+    // A workout going on stays on this phone until it is finished.
+    if (session.end != null) {
+      await _db.markPending(RecordKind.session, session.id);
+    }
+  });
+
+  /// Saves without asking for an upload.
+  Future<void> writeSession(Session session) => _db.transaction(() async {
     // One workout is a few dozen rows, so it is rewritten whole. The
     // transaction means a crash keeps either the old version or the new one.
     await deleteSession(session.id);

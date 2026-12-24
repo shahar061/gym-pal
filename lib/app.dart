@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'account_scope.dart';
+import 'data/account_controller.dart';
 import 'data/program_controller.dart';
 import 'data/session_controller.dart';
 import 'models/program.dart';
 import 'program_scope.dart';
+import 'screens/account_sheet.dart';
 import 'screens/history_screen.dart';
 import 'screens/program_screen.dart';
+import 'screens/sign_in_screen.dart';
 import 'screens/today_screen.dart';
 import 'screens/train_screen.dart';
 import 'session_scope.dart';
@@ -15,7 +19,11 @@ import 'widgets/pill_nav.dart';
 import 'widgets/save_failed_banner.dart';
 
 /// Everything the app reads from storage when it opens.
-typedef GymData = ({ProgramController program, SessionController sessions});
+typedef GymData = ({
+  ProgramController program,
+  SessionController sessions,
+  AccountController account,
+});
 
 class GymPalApp extends StatefulWidget {
   const GymPalApp({super.key, required this.load});
@@ -45,7 +53,10 @@ class _GymPalAppState extends State<GymPalApp> {
             controller: data.program,
             child: SessionScope(
               controller: data.sessions,
-              child: _app(const HomeShell()),
+              child: AccountScope(
+                controller: data.account,
+                child: _app(const _Home()),
+              ),
             ),
           );
         }
@@ -82,6 +93,16 @@ class _GymPalAppState extends State<GymPalApp> {
   );
 }
 
+/// The sign-in screen on the first start, and the tabs after that.
+class _Home extends StatelessWidget {
+  const _Home();
+
+  @override
+  Widget build(BuildContext context) => AccountScope.of(context).askToSignIn
+      ? const SignInScreen()
+      : const HomeShell();
+}
+
 /// Holds the three main tabs and keeps each one's state while you switch.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -94,14 +115,37 @@ class _HomeShellState extends State<HomeShell> {
   static const _programTab = 1;
 
   int _tab = 0;
+  late final AppLifecycleListener _lifecycle;
+  ProgramChoice? _asked;
 
   @override
   void initState() {
     super.initState();
+    // Another phone may have changed something meanwhile.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => AccountScope.of(context).sync(),
+    );
     // Closed in the middle of a workout: go straight back to it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && SessionScope.of(context).active != null) _train();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final choice = AccountScope.of(context).choice;
+    if (choice == null || choice == _asked) return;
+    _asked = choice;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showProgramChoice(context, choice);
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   void _train() =>
@@ -137,6 +181,9 @@ class _HomeShellState extends State<HomeShell> {
                     onStart: _start,
                     onResume: _train,
                     onOpenProgram: () => _open(_programTab),
+                    corner: AccountScope.of(context).available
+                        ? const AccountButton()
+                        : null,
                   ),
                   const ProgramScreen(),
                   HistoryScreen(

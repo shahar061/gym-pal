@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:gym_pal/data/cloud.dart';
 import 'package:gym_pal/data/program_store.dart';
 import 'package:gym_pal/data/rest_alert.dart';
 import 'package:gym_pal/data/session_store.dart';
@@ -91,6 +93,96 @@ class FakeRestAlert implements RestAlert {
 
   @override
   Future<void> cancel() async => at = next = null;
+}
+
+/// Accounts that several phones can sign in to. Data goes through JSON, as on
+/// the real server.
+class FakeServer {
+  final _records = <String, Map<(RecordKind, String), (int, String)>>{};
+  int _clock = 0;
+
+  int count(String user) => _records[user]?.length ?? 0;
+}
+
+class FakeCloud implements Cloud {
+  FakeCloud(this.server, {this.next = 'ann'});
+
+  final FakeServer server;
+
+  /// Who signs in next. Null backs out.
+  String? next;
+  bool online = true;
+
+  /// Runs while an upload is under way.
+  void Function()? duringUpload;
+  Account? _account;
+  final _changes = StreamController<void>.broadcast();
+
+  void _check() {
+    if (!online) throw const SocketException('Offline');
+  }
+
+  @override
+  bool get available => true;
+
+  @override
+  Account? get account => _account;
+
+  @override
+  Stream<void> get accountChanges => _changes.stream;
+
+  @override
+  Future<Account?> signInWithGoogle() async {
+    if (!online) throw const SignInException('Offline');
+    if (next case final id?) {
+      _account = Account(id: id, email: '$id@example.com');
+      _changes.add(null);
+      return _account;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> signOut() async {
+    _account = null;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    _check();
+    server._records.remove(_account!.id);
+    await signOut();
+  }
+
+  @override
+  Future<List<CloudRecord>> changedSince(String? since) async {
+    _check();
+    final all = server._records[_account!.id] ?? const {};
+    return [
+      for (final MapEntry(key: (kind, id), value: (at, data)) in all.entries)
+        if (at >= int.parse(since ?? '0'))
+          CloudRecord(
+            kind: kind,
+            id: id,
+            data: jsonDecode(data) as Map<String, dynamic>?,
+            changedAt: '$at',
+          ),
+    ]..sort((a, b) => int.parse(a.changedAt) - int.parse(b.changedAt));
+  }
+
+  @override
+  Future<void> upload(List<CloudRecord> records) async {
+    _check();
+    duringUpload?.call();
+    duringUpload = null;
+    for (final r in records) {
+      (server._records[_account!.id] ??= {})[(r.kind, r.id)] = (
+        ++server._clock,
+        jsonEncode(r.data),
+      );
+    }
+  }
 }
 
 /// The list that ships with the app.

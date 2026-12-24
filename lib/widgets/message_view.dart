@@ -9,11 +9,15 @@ class MessageView extends StatelessWidget {
     required this.title,
     required this.message,
     required this.actions,
+    this.corner,
   });
 
   final String title;
   final String message;
   final List<Widget> actions;
+
+  /// A button in the top right corner.
+  final Widget? corner;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,13 @@ class MessageView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 14,
                   children: [
-                    Text(title, style: displayStyle(44)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Text(title, style: displayStyle(44))),
+                        ?corner,
+                      ],
+                    ),
                     Text(message, style: Theme.of(context).textTheme.bodyLarge),
                   ],
                 ),

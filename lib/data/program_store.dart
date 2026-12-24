@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../models/exercise.dart';
 import '../models/program.dart';
+import 'cloud.dart';
 import 'database.dart';
 
 /// Where the program and the user's own exercises are kept.
@@ -90,6 +91,12 @@ class DatabaseProgramStore implements ProgramStore {
 
   @override
   Future<void> saveProgram(Program? program) => _db.transaction(() async {
+    await writeProgram(program);
+    await _db.markPending(RecordKind.program, currentProgram);
+  });
+
+  /// Saves without asking for an upload.
+  Future<void> writeProgram(Program? program) => _db.transaction(() async {
     // A program is a few dozen rows, so rewriting it all is cheap, and one
     // transaction means a crash can't leave half of it behind.
     await _db.delete(_db.programs).go();
@@ -126,7 +133,14 @@ class DatabaseProgramStore implements ProgramStore {
   });
 
   @override
-  Future<void> saveCustomExercise(Exercise exercise) => _db
+  Future<void> saveCustomExercise(Exercise exercise) =>
+      _db.transaction(() async {
+        await writeCustomExercise(exercise);
+        await _db.markPending(RecordKind.exercise, exercise.id);
+      });
+
+  /// Saves without asking for an upload.
+  Future<void> writeCustomExercise(Exercise exercise) => _db
       .into(_db.customExercises)
       .insertOnConflictUpdate(
         CustomExercisesCompanion.insert(

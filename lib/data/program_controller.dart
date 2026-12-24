@@ -171,9 +171,16 @@ class ProgramController extends ChangeNotifier {
 
   // Saving
 
-  late final _saver = Saver(write: _write, onChanged: notifyListeners);
+  late final _saver = Saver(
+    write: _write,
+    onChanged: notifyListeners,
+    onSaved: () => onSaved?.call(),
+  );
   bool _programUnsaved = false;
   final _exercisesUnsaved = <String, Exercise>{};
+
+  /// Called after changes have reached storage.
+  VoidCallback? onSaved;
 
   /// True when the last change is on screen but not in storage.
   bool get saveFailed => _saver.failed;
@@ -206,6 +213,19 @@ class ProgramController extends ChangeNotifier {
   }
 
   /// Completes once everything so far has been written or has failed.
-  @visibleForTesting
   Future<void> get saved => _saver.idle;
+
+  /// Shows what is in storage, after a sync has changed it there. Does nothing
+  /// if the user changes something meanwhile: that is newer.
+  Future<void> reload() async {
+    final (program, custom) = (_program, _custom);
+    final newCustom = await _store.loadCustomExercises();
+    final newProgram = await _store.loadProgram({
+      for (final e in [..._builtIn, ...newCustom]) e.id: e,
+    });
+    if (!identical(program, _program) || !identical(custom, _custom)) return;
+    _custom = newCustom;
+    _program = newProgram;
+    notifyListeners();
+  }
 }

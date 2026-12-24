@@ -311,10 +311,17 @@ class SessionController extends ChangeNotifier {
 
   // Saving
 
-  late final _saver = Saver(write: _write, onChanged: notifyListeners);
+  late final _saver = Saver(
+    write: _write,
+    onChanged: notifyListeners,
+    onSaved: () => onSaved?.call(),
+  );
 
   /// Null for a workout to delete.
   final _unsaved = <String, Session?>{};
+
+  /// Called after changes have reached storage.
+  VoidCallback? onSaved;
 
   /// True when the last change is on screen but not in storage.
   bool get saveFailed => _saver.failed;
@@ -340,10 +347,27 @@ class SessionController extends ChangeNotifier {
   }
 
   /// Completes once everything so far has been written or has failed.
-  @visibleForTesting
   Future<void> get saved async {
     await _saver.idle;
     await _alerts.idle;
+  }
+
+  /// Shows the finished workouts in storage, after a sync has added some. Does
+  /// nothing if one is finished meanwhile.
+  Future<void> reload() async {
+    final before = _history;
+    final history = await _store.loadSummaries();
+    if (!identical(before, _history)) return;
+    _history = history;
+    notifyListeners();
+  }
+
+  /// Lets go of the workout being done, after storage has been emptied.
+  void forgetActive() {
+    _active = null;
+    _chosenWorkoutId = null;
+    _alerts.save();
+    notifyListeners();
   }
 
   static Set<String> _exerciseIds(Session s) => {

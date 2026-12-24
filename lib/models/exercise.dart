@@ -22,6 +22,7 @@ class Exercise {
     this.archived = false,
   });
 
+  /// Reads the list that ships with the app.
   factory Exercise.fromJson(Map<String, dynamic> json) => Exercise(
     id: json['id'] as String,
     name: json['name'] as String,

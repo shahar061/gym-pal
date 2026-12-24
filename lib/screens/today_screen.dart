@@ -19,6 +19,7 @@ class TodayScreen extends StatelessWidget {
     required this.onStart,
     required this.onResume,
     required this.onOpenProgram,
+    this.corner,
   });
 
   final Program? program;
@@ -26,6 +27,9 @@ class TodayScreen extends StatelessWidget {
   final ValueChanged<Workout> onStart;
   final VoidCallback onResume;
   final VoidCallback onOpenProgram;
+
+  /// A button in the top right corner.
+  final Widget? corner;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +39,7 @@ class TodayScreen extends StatelessWidget {
     final next = upcoming.firstOrNull;
     if (next == null) {
       return MessageView(
+        corner: corner,
         title: 'Nothing to lift yet',
         message: workouts.isEmpty
             ? 'Build a program and your next workout shows up here.'
@@ -121,9 +126,17 @@ class TodayScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(title, style: displayStyle(76)),
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(title, style: displayStyle(76)),
+                  ),
+                ),
+                ?corner,
+              ],
             ),
             const SizedBox(height: 6),
             Text(detail, style: Theme.of(context).textTheme.bodyLarge),
