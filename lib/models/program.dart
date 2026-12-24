@@ -1,20 +1,30 @@
 import '../theme/gym_theme.dart';
+import 'exercise.dart';
 
 /// Workouts that run in order, then repeat.
 class Program {
-  const Program({required this.name, required this.workouts});
+  const Program({required this.id, required this.name, required this.workouts});
 
+  final String id;
   final String name;
   final List<Workout> workouts;
+
+  Program copyWith({String? name, List<Workout>? workouts}) => Program(
+    id: id,
+    name: name ?? this.name,
+    workouts: workouts ?? this.workouts,
+  );
 }
 
 class Workout {
   const Workout({
+    required this.id,
     required this.name,
     required this.color,
-    required this.exercises,
+    this.exercises = const [],
   });
 
+  final String id;
   final String name;
   final PlateColor color;
   final List<PlannedExercise> exercises;
@@ -28,18 +38,52 @@ class Workout {
   );
 
   static const _workPerSet = Duration(minutes: 1);
+
+  Workout copyWith({
+    String? name,
+    PlateColor? color,
+    List<PlannedExercise>? exercises,
+  }) => Workout(
+    id: id,
+    name: name ?? this.name,
+    color: color ?? this.color,
+    exercises: exercises ?? this.exercises,
+  );
 }
 
 class PlannedExercise {
   const PlannedExercise({
-    required this.name,
-    required this.sets,
-    required this.reps,
-    required this.rest,
-  });
+    required this.id,
+    required this.exercise,
+    this.sets = 3,
+    this.minReps = 8,
+    this.maxReps = 12,
+    this.rest = const Duration(seconds: 90),
+  }) : assert(minReps <= maxReps);
 
-  final String name;
+  static const maxSets = 20;
+  static const repLimit = 100;
+  static const maxRest = Duration(minutes: 10);
+
+  final String id;
+  final Exercise exercise;
   final int sets;
-  final int reps;
+  final int minReps;
+  final int maxReps;
   final Duration rest;
+
+  PlannedExercise copyWith({
+    Exercise? exercise,
+    int? sets,
+    int? minReps,
+    int? maxReps,
+    Duration? rest,
+  }) => PlannedExercise(
+    id: id,
+    exercise: exercise ?? this.exercise,
+    sets: sets ?? this.sets,
+    minReps: minReps ?? this.minReps,
+    maxReps: maxReps ?? this.maxReps,
+    rest: rest ?? this.rest,
+  );
 }
