@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 /// Writes changes to storage one write at a time. Changes made during a write
 /// are merged into the next one, so quick taps on a stepper don't pile up.
 class Saver {
-  Saver({required this.write, required this.onChanged});
+  Saver({required this.write, required this.onChanged, this.onSaved});
 
   /// Writes whatever is unsaved. On an error, that must stay marked as unsaved,
   /// so the next [save] tries it again.
@@ -11,6 +11,9 @@ class Saver {
 
   /// Called when [failed] changes.
   final VoidCallback onChanged;
+
+  /// Called when everything has reached storage.
+  final VoidCallback? onSaved;
 
   bool _failed = false;
   bool _pending = false;
@@ -47,8 +50,10 @@ class Saver {
         );
       }
     }
-    if (failed == _failed) return;
-    _failed = failed;
-    onChanged();
+    if (failed != _failed) {
+      _failed = failed;
+      onChanged();
+    }
+    if (!failed) onSaved?.call();
   }
 }

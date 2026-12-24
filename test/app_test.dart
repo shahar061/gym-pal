@@ -1,7 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_pal/app.dart';
+import 'package:drift/native.dart';
+import 'package:gym_pal/data/account_controller.dart';
+import 'package:gym_pal/data/cloud.dart';
+import 'package:gym_pal/data/database.dart';
 import 'package:gym_pal/data/program_controller.dart';
 import 'package:gym_pal/data/session_controller.dart';
+import 'package:gym_pal/data/sync_store.dart';
 import 'package:gym_pal/models/session.dart';
 import 'package:gym_pal/screens/history_screen.dart';
 import 'package:gym_pal/theme/gym_theme.dart';
@@ -16,19 +21,34 @@ void main() {
   late SessionController sessions;
   late FakeSessionStore sessionStore;
   late FakeRestAlert alert;
+  late GymDatabase db;
+  late Cloud cloud;
 
   setUp(() {
     sessionStore = FakeSessionStore();
     alert = FakeRestAlert();
+    db = GymDatabase(NativeDatabase.memory());
+    cloud = const NoCloud();
   });
+  tearDown(() => db.close());
+
+  Future<GymData> load() async {
+    app = await ProgramController.load(FakeStore(), builtInExercises);
+    sessions = await SessionController.load(sessionStore, alert);
+    final account = await AccountController.load(
+      cloud,
+      SyncStore(db),
+      app,
+      sessions,
+    );
+    addTearDown(account.dispose);
+    return (program: app, sessions: sessions, account: account);
+  }
 
   Future<void> start(WidgetTester tester, {bool starter = true}) async {
-    app = await ProgramController.load(FakeStore(), builtInExercises);
+    final data = await tester.runAsync(load);
     if (starter) app.createStarterProgram();
-    sessions = await SessionController.load(sessionStore, alert);
-    await tester.pumpWidget(
-      GymPalApp(load: () async => (program: app, sessions: sessions)),
-    );
+    await tester.pumpWidget(GymPalApp(load: () async => data!));
     await tester.pumpAndSettle();
   }
 
@@ -156,13 +176,7 @@ void main() {
       GymPalApp(
         load: () async {
           if (tries++ == 0) throw StateError('locked');
-          return (
-            program: await ProgramController.load(
-              FakeStore(),
-              builtInExercises,
-            ),
-            sessions: await SessionController.load(sessionStore, alert),
-          );
+          return load();
         },
       ),
     );
@@ -278,6 +292,38 @@ void main() {
     expect(sessionStore.sessions, hasLength(1));
   });
 
+  testWidgets('signing in, seeing the account and signing out', (tester) async {
+    cloud = FakeCloud(FakeServer())..online = false;
+    await start(tester);
+    await tap(tester, find.text('Continue with Google'));
+    expect(find.text('Offline'), findsOneWidget);
+    (cloud as FakeCloud).online = true;
+    await tap(tester, find.text('Continue with Google'));
+    expect(find.text('Start'), findsOneWidget);
+    await tap(tester, find.byTooltip('Account'));
+    expect(find.text('ann@example.com'), findsOneWidget);
+    expect(find.text('Everything is backed up'), findsOneWidget);
+    await tap(tester, find.text('Sign out'));
+    expect(
+      find.textContaining('Your account keeps everything'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Cancel'));
+    await tap(tester, find.text('Sign out'));
+    await tap(tester, find.widgetWithText(TextButton, 'Sign out'));
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
+  testWidgets('the app works without signing in', (tester) async {
+    cloud = FakeCloud(FakeServer());
+    await start(tester);
+    await tap(tester, find.text('Not now'));
+    await tap(tester, find.byTooltip('Account'));
+    expect(find.textContaining('only on this phone'), findsOneWidget);
+    await tap(tester, find.text('Continue with Google'));
+    expect(find.text('Start'), findsOneWidget);
+  });
+
   testWidgets('another workout can be done today', (tester) async {
     await start(tester);
     await tap(tester, find.text('Legs').first);
@@ -295,7 +341,14 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
+      cloud = FakeCloud(FakeServer());
       await start(tester, starter: false);
+      await tap(tester, find.text('Continue with Google'));
+      await tap(tester, find.byTooltip('Account'));
+      await tap(tester, find.text('Delete account'));
+      await tap(tester, find.text('Cancel'));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
       await tap(tester, find.text('Program'));
       await tap(tester, find.text('Start with push, pull, legs'));
       await tap(tester, find.text('History'));
@@ -343,8 +396,15 @@ void main() {
       await expectLater(tester, meetsGuideline(textContrastGuideline));
     }
 
+    cloud = FakeCloud(FakeServer());
     await start(tester);
     await check();
+    await tap(tester, find.text('Continue with Google'));
+    await check();
+    await tap(tester, find.byTooltip('Account'));
+    await check();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Program'));
     await check();
     await tap(tester, find.text('Push').last);

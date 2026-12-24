@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'data/account_controller.dart';
 import 'data/database.dart';
 import 'data/exercise_pool.dart';
 import 'data/program_controller.dart';
@@ -10,6 +11,8 @@ import 'data/program_store.dart';
 import 'data/rest_alert.dart';
 import 'data/session_controller.dart';
 import 'data/session_store.dart';
+import 'data/supabase_cloud.dart';
+import 'data/sync_store.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -23,13 +26,23 @@ void main() {
   final alert = NotificationRestAlert();
   runApp(
     GymPalApp(
-      load: () async => (
-        program: await ProgramController.load(
+      load: () async {
+        final program = await ProgramController.load(
           DatabaseProgramStore(db),
           await loadBuiltInExercises(rootBundle),
-        ),
-        sessions: await SessionController.load(DatabaseSessionStore(db), alert),
-      ),
+        );
+        final sessions = await SessionController.load(
+          DatabaseSessionStore(db),
+          alert,
+        );
+        final account = await AccountController.load(
+          await openCloud(),
+          SyncStore(db),
+          program,
+          sessions,
+        );
+        return (program: program, sessions: sessions, account: account);
+      },
     ),
   );
 }

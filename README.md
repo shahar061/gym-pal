@@ -5,7 +5,7 @@ A Flutter app for Android and iOS: build a program out of workouts, then log eve
 - [Designs](https://claude.ai/artifact/BVmPNM9ChqwBRtURbBAZMj)
 - [Build plan](https://claude.ai/artifact/RwLqJXGadtBX2sBSuJwvFV)
 
-Phases 1 to 3 of 6 are built: the look and main tabs, the program builder, and workout logging with a rest timer. Everything is saved on the phone and works without a signal.
+Phases 1 to 4 of 6 are built: the look and main tabs, the program builder, workout logging with a rest timer, and accounts with backup. Everything is saved on the phone first and works without a signal or an account.
 
 ## Run it
 
@@ -24,6 +24,17 @@ dart run build_runner build
 dart run drift_dev schema dump lib/data/database.dart drift_schemas/
 dart run drift_dev schema generate drift_schemas/ test/generated_migrations/
 ```
+
+## Accounts and backup
+
+Accounts live in [Supabase](https://supabase.com). While `lib/config.dart` is empty, the app runs without sign-in. To set up a server:
+
+1. Run `supabase/migrations/*.sql` on a Supabase project.
+2. In Google Cloud, create a **Web application** client ID, and an **Android** one for `com.shahar061.gym_pal` with the SHA-1 of the key that signs the app.
+3. In Supabase, turn on the Google provider and enter the web client ID.
+4. Put the project URL, the publishable key and the web client ID in `lib/config.dart`. They are not secrets.
+
+The access rules have their own test, `supabase/tests/accounts.sql`, which runs on an empty Postgres database.
 
 ## Exercises
 

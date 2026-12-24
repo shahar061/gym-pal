@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For signing in and backing up. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the rest alert arrive on the second while the phone is locked. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <application

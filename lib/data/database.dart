@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../models/exercise.dart';
 import '../theme/gym_theme.dart';
+import 'cloud.dart';
 
 part 'database.g.dart';
 
@@ -116,6 +117,29 @@ class LoggedSets extends Table {
   Set<Column> get primaryKey => {sessionExerciseId, position};
 }
 
+/// Something changed on this phone that the account doesn't have yet.
+@DataClassName('PendingUploadRow')
+class PendingUploads extends Table {
+  TextColumn get kind => textEnum<RecordKind>()();
+  TextColumn get id => text()();
+
+  /// Goes up with every change, to notice one made during an upload.
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {kind, id};
+}
+
+/// Small facts about this phone, such as whose account it is backed up to.
+@DataClassName('SettingRow')
+class Settings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 @DriftDatabase(
   tables: [
     Programs,
@@ -125,6 +149,8 @@ class LoggedSets extends Table {
     Sessions,
     SessionExercises,
     LoggedSets,
+    PendingUploads,
+    Settings,
   ],
 )
 class GymDatabase extends _$GymDatabase {
@@ -132,7 +158,7 @@ class GymDatabase extends _$GymDatabase {
     : super(executor ?? driftDatabase(name: 'gym_pal'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -145,7 +171,36 @@ class GymDatabase extends _$GymDatabase {
         await m.createIndex(sessionExercisesExercise);
         await m.createIndex(sessionExercisesSession);
       }
+      if (from < 3) {
+        await m.createTable(pendingUploads);
+        await m.createTable(settings);
+        // Everything from before there were accounts still has to be uploaded.
+        await customStatement(
+          "INSERT INTO pending_uploads (kind, id) "
+          "SELECT 'program', '$currentProgram' FROM programs LIMIT 1",
+        );
+        await customStatement(
+          "INSERT INTO pending_uploads (kind, id) "
+          "SELECT 'exercise', id FROM custom_exercises",
+        );
+        await customStatement(
+          "INSERT INTO pending_uploads (kind, id) "
+          "SELECT 'session', id FROM sessions WHERE ended_at IS NOT NULL",
+        );
+      }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
+
+  /// Notes that a record has to be uploaded. Call it in the transaction that
+  /// changes the record.
+  Future<void> markPending(RecordKind kind, String id) =>
+      into(pendingUploads).insert(
+        PendingUploadsCompanion.insert(kind: kind, id: id),
+        onConflict: DoUpdate(
+          (old) => PendingUploadsCompanion.custom(
+            revision: old.revision + const Constant(1),
+          ),
+        ),
+      );
 }
