@@ -6,13 +6,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/session_controller.dart';
 import '../models/session.dart';
+import '../program_scope.dart';
 import '../session_scope.dart';
 import '../theme/gym_theme.dart';
 import '../widgets/barbell.dart';
 import '../widgets/counts.dart';
 import '../widgets/form_sheet.dart';
+import '../widgets/lifter.dart';
+import '../widgets/lifter_motions.dart';
 import '../widgets/save_failed_banner.dart';
 import 'done_screen.dart';
+import 'exercise_screen.dart';
 import 'rest_view.dart';
 import 'set_form.dart';
 
@@ -306,6 +310,8 @@ class _LogViewState extends State<_LogView> {
       color: _ink,
     );
     final step = _exercise.weightStep;
+    final motion = motions[_exercise.exerciseId];
+    final known = ProgramScope.of(context).exercise(_exercise.exerciseId);
     return LayoutBuilder(
       builder: (context, box) {
         // Short phones get smaller numbers instead of scrolling.
@@ -337,97 +343,127 @@ class _LogViewState extends State<_LogView> {
                 builder: (context, box) => SingleChildScrollView(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: box.maxHeight),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ExerciseButton(
-                              name: _exercise.name,
-                              size: 32,
-                              color: _ink,
-                              onTap: widget.onChangeExercise,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-                              child: Text(
-                                last == null
-                                    ? 'No sets from before'
-                                    : 'Last time: '
-                                          '${setText(last.kg, last.reps)}',
-                                style: body,
-                              ),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.only(
-                                left: 24,
-                                top: short ? 6 : 18,
-                              ),
-                              child: _exercise.usesBarbell
-                                  ? Barbell(
-                                      kg: set.kg,
-                                      color: widget.color,
-                                      height: short ? 60 : 112,
-                                    )
-                                  : Text(
-                                      _gear(_exercise.equipment),
-                                      style: body,
-                                    ),
-                            ),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                          child: Column(
-                            spacing: short ? 6 : 14,
+                    child: IntrinsicHeight(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _Number(
-                                label: 'kg',
-                                value: kgText(set.kg),
+                              ExerciseButton(
+                                name: _exercise.name,
+                                size: 32,
                                 color: _ink,
-                                compact: short,
-                                onType: () => _type(set),
-                                onLess: set.kg <= 0
-                                    ? null
-                                    : () => _change(
-                                        kg: math.max(0, set.kg - step),
-                                        from: set,
-                                      ),
-                                onMore: set.kg >= LoggedSet.maxKg
-                                    ? null
-                                    : () => _change(
-                                        kg: math.min(
-                                          LoggedSet.maxKg,
-                                          set.kg + step,
-                                        ),
-                                        from: set,
-                                      ),
+                                onTap: widget.onChangeExercise,
                               ),
-                              _Number(
-                                label: 'reps',
-                                value: '${set.reps}',
-                                color: _ink,
-                                compact: short,
-                                onType: () => _type(set, startAtReps: true),
-                                onLess: set.reps <= 1
-                                    ? null
-                                    : () => _change(
-                                        reps: set.reps - 1,
-                                        from: set,
-                                      ),
-                                onMore: set.reps >= LoggedSet.maxReps
-                                    ? null
-                                    : () => _change(
-                                        reps: set.reps + 1,
-                                        from: set,
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  4,
+                                  24,
+                                  0,
+                                ),
+                                child: Text(
+                                  last == null
+                                      ? 'No sets from before'
+                                      : 'Last time: '
+                                            '${setText(last.kg, last.reps)}',
+                                  style: body,
+                                ),
+                              ),
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  left: 24,
+                                  top: short ? 6 : 18,
+                                ),
+                                child: _exercise.usesBarbell
+                                    ? Barbell(
+                                        kg: set.kg,
+                                        color: widget.color,
+                                        height: short ? 60 : 112,
+                                      )
+                                    : Text(
+                                        _gear(_exercise.equipment),
+                                        style: body,
                                       ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                          // Takes the room that is left, if any.
+                          if (!short && motion != null && known != null)
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                label: 'How to do it',
+                                child: InkWell(
+                                  onTap: () =>
+                                      ExerciseScreen.open(context, known.id),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                      vertical: 8,
+                                    ),
+                                    child: LifterOnColor(
+                                      motion: motion,
+                                      exercise: known,
+                                      color: widget.color,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                            child: Column(
+                              spacing: short ? 6 : 14,
+                              children: [
+                                _Number(
+                                  label: 'kg',
+                                  value: kgText(set.kg),
+                                  color: _ink,
+                                  compact: short,
+                                  onType: () => _type(set),
+                                  onLess: set.kg <= 0
+                                      ? null
+                                      : () => _change(
+                                          kg: math.max(0, set.kg - step),
+                                          from: set,
+                                        ),
+                                  onMore: set.kg >= LoggedSet.maxKg
+                                      ? null
+                                      : () => _change(
+                                          kg: math.min(
+                                            LoggedSet.maxKg,
+                                            set.kg + step,
+                                          ),
+                                          from: set,
+                                        ),
+                                ),
+                                _Number(
+                                  label: 'reps',
+                                  value: '${set.reps}',
+                                  color: _ink,
+                                  compact: short,
+                                  onType: () => _type(set, startAtReps: true),
+                                  onLess: set.reps <= 1
+                                      ? null
+                                      : () => _change(
+                                          reps: set.reps - 1,
+                                          from: set,
+                                        ),
+                                  onMore: set.reps >= LoggedSet.maxReps
+                                      ? null
+                                      : () => _change(
+                                          reps: set.reps + 1,
+                                          from: set,
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
