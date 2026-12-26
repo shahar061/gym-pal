@@ -8,6 +8,7 @@ class Motion {
   const Motion({
     required this.start,
     required this.end,
+    this.steps = const [],
     this.handVia,
     this.ankleVia,
     required this.out,
@@ -21,6 +22,9 @@ class Motion {
 
   final Pose start;
   final Pose end;
+
+  /// The poses to pass through on the way, evenly spread.
+  final List<Pose> steps;
 
   /// Where the right hand is halfway, when it moves in an arc.
   final Vector3? handVia;
@@ -47,10 +51,19 @@ class Motion {
 
   final void Function(Stage stage, Body body) gear;
 
+  /// How long one rep takes. There is more to follow in more steps.
+  Duration get duration =>
+      Duration(milliseconds: steps.isEmpty ? 3400 : 4000 + 400 * steps.length);
+
   /// Where the lifter is at [t], from 0 to 1 through one rep.
   ({double reach, double work, String cue}) at(double t) {
     // Lifting is quicker than lowering, with a short stop at both ends.
-    final (turn, hold, home) = liftsFirst ? (.28, .38, .86) : (.5, .56, .84);
+    final (turn, hold, home) = switch ((liftsFirst, steps.isEmpty)) {
+      (true, true) => (.28, .38, .86),
+      (true, false) => (.46, .53, .97),
+      (false, true) => (.5, .56, .84),
+      (false, false) => (.46, .52, .94),
+    };
     final reach = t < turn
         ? _ease(t / turn)
         : t < hold
@@ -80,7 +93,7 @@ class Motion {
   }
 
   Body body(double reach) =>
-      Body(start, end, reach, handVia: handVia, ankleVia: ankleVia);
+      Body([start, ...steps, end], reach, handVia: handVia, ankleVia: ankleVia);
 
   static double _ease(double t) => t * t * (3 - 2 * t);
 }
