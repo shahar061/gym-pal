@@ -191,4 +191,97 @@ extension Gear on Stage {
         ..disc(plate + Vector3(.06, -.02, .36 * side), .17, .05);
     }
   }
+
+  void ball(Vector3 center, double radius, [Tone tone = Tone.pad]) =>
+      toned([(center, radius)], tone);
+
+  void band(Vector3 from, Vector3 to) =>
+      rod(from, to, radius: .01, tone: Tone.pad);
+
+  /// Bands or chains from both ends of a bar at [center] to the floor, or to
+  /// the rack above.
+  void ties(Vector3 center, {bool up = false, bool chains = false}) {
+    for (final side in [1.0, -1.0]) {
+      final end = Vector3(center.x, center.y, .52 * side);
+      rod(
+        end,
+        Vector3(center.x, up ? 2.2 : 0, .52 * side),
+        radius: chains ? .022 : .01,
+        tone: chains ? Tone.steel : Tone.pad,
+      );
+    }
+    if (up) {
+      rod(
+        Vector3(center.x, 2.2, -.7),
+        Vector3(center.x, 2.2, .7),
+        radius: .025,
+        tone: Tone.frame,
+      );
+    }
+  }
+
+  /// A box to stand on or jump to.
+  void block(double x, double height, {double deep = .42, double width = .7}) =>
+      box(Vector3(x, height / 2, 0), Vector3(deep, height, width), Tone.frame);
+
+  /// A bar with one end on the floor at [foot] and a plate past [hand].
+  void landmine(Vector3 hand, {double foot = -1, double past = .24}) {
+    final base = Vector3(foot, .05, 0);
+    final along = (hand - base).normalized();
+    rod(base, hand + along * (past + .1), radius: .016);
+    disc(hand + along * past, .18, .05, axis: along);
+  }
+
+  /// Straps from a point high up to both hands.
+  void straps(Body body, Vector3 top) {
+    for (final arm in body.arms) {
+      rod(top, arm.tip, radius: .009, tone: Tone.pad);
+    }
+  }
+
+  /// A kettlebell in each hand, or in the right hand only.
+  void kettlebells(Body body, {bool left = true, Vector3? way}) {
+    for (final arm in left ? body.arms : body.arms.take(1)) {
+      final side = arm.root.z.sign;
+      kettlebell(
+        arm.tip,
+        way == null ? null : Vector3(way.x, way.y, way.z * side),
+      );
+    }
+  }
+
+  /// A loaded sled on the floor.
+  void sled(double x) {
+    box(Vector3(x, .05, 0), Vector3(.7, .06, .5), Tone.frame);
+    rod(Vector3(x, .05, 0), Vector3(x, .5, 0), radius: .025, tone: Tone.frame);
+    for (final y in [.12, .19]) {
+      disc(Vector3(x, y, 0), .2, .06, axis: Vector3(0, 1, 0));
+    }
+  }
+
+  /// Pads on the shoulders, on a machine in front of the lifter.
+  void shoulderPads(Body body) {
+    final shoulder = body.at(0, 0, 0);
+    box(
+      Vector3(.62, .95, 0),
+      Vector3(.1, 1.9, .16),
+      Tone.frame,
+      behind: depthOf(Vector3(1, 0, 0)) < 0,
+    );
+    final lift = body.arms.first.root.y - shoulder.y;
+    box(
+      Vector3(.4, shoulder.y + lift + .13, 0),
+      Vector3(.4, .06, .1),
+      Tone.frame,
+      behind: false,
+    );
+    for (final side in [1.0, -1.0]) {
+      box(
+        Vector3(shoulder.x + .06, shoulder.y + lift + .115, .16 * side),
+        Vector3(.32, .07, .13),
+        Tone.pad,
+        behind: false,
+      );
+    }
+  }
 }
