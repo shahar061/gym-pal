@@ -8,6 +8,8 @@ import '../widgets/body_figure.dart';
 import '../widgets/counts.dart';
 import '../widgets/dates.dart';
 import '../widgets/history_loader.dart';
+import '../widgets/lifter.dart';
+import '../widgets/lifter_motions.dart';
 import '../widgets/plate.dart';
 import '../widgets/progress_chart.dart';
 import 'session_screen.dart';
@@ -133,7 +135,7 @@ class ExerciseScreen extends StatelessWidget {
   }
 }
 
-/// The body figure, with the names of the muscles below it.
+/// How to do the exercise, if there is an animation, and the muscles it trains.
 class _Muscles extends StatelessWidget {
   const _Muscles({
     required this.exercise,
@@ -146,17 +148,48 @@ class _Muscles extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final motion = motions[exercise.id];
+    if (motion == null) return _figure(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 22,
+      children: [
+        LifterCard(motion: motion, exercise: exercise, color: color),
+        Row(
+          spacing: 16,
+          children: [
+            Expanded(
+              child: BodyFigure.exercise(exercise, color: color, height: 200),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: _names(context),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _figure(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 6,
     children: [
       BodyFigure.exercise(exercise, color: color, height: height),
       const SizedBox(height: 4),
-      _row(context, 'Main', exercise.main, color),
-      if (exercise.helping.isNotEmpty)
-        _row(context, 'Helping', exercise.helping, helpingColor(color)),
+      ..._names(context),
     ],
   );
+
+  List<Widget> _names(BuildContext context) => [
+    _row(context, 'Main', exercise.main, color),
+    if (exercise.helping.isNotEmpty)
+      _row(context, 'Helping', exercise.helping, helpingColor(color)),
+  ];
 
   Widget _row(
     BuildContext context,

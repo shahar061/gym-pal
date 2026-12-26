@@ -47,6 +47,10 @@ void main() {
   }
 
   Future<void> start(WidgetTester tester, {bool starter = true}) async {
+    // An exercise animation never settles.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final data = await tester.runAsync(load);
     if (starter) app.createStarterProgram();
     await tester.pumpWidget(GymPalApp(load: () async => data!));

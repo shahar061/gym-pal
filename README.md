@@ -44,6 +44,10 @@ The built-in pool comes from [free-exercise-db](https://github.com/yuhonas/free-
 dart run tool/build_exercises.dart path/to/exercises.json
 ```
 
+## Exercise animations
+
+The exercises in the starter program have a 3D animation, drawn by the app itself. Each one is two poses and the gear around them, in `lib/widgets/lifter_motions.dart`, under the exercise's id. To animate another exercise, add an entry there. Exercises without one only show the body figure.
+
 ## Test builds on your phone
 
 Every push to `main` builds an Android app and puts it on [one fixed page](https://github.com/shahar061/gym-pal/releases/tag/android-latest). Every pull request gets its own page, `android-pr-<number>`. Open the page on your phone, tap the `.apk`, and install it.
