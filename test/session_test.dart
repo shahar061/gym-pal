@@ -105,6 +105,40 @@ void main() {
     );
   });
 
+  at('the weight follows the last two workouts', () async {
+    final app = await open();
+    final push = program.workouts.first;
+    Future<void> bench(List<(double, int)> sets) async {
+      await app.start(push);
+      for (final (kg, reps) in sets) {
+        app.logSet(kg, reps);
+      }
+      app.finish();
+      await app.saved;
+      now = now.add(const Duration(days: 3));
+    }
+
+    await bench([(80, 8), (80, 8), (80, 8), (80, 8)]);
+    await app.start(push);
+    var current = app.active!.current!;
+    expect(app.suggestion(current), (kg: 82.5, reps: 6));
+    app.followNext(current, false);
+    expect(app.suggestion(current), (kg: 80.0, reps: 8));
+    app.followNext(current, true);
+    app.discard();
+
+    await bench([(82.5, 5), (82.5, 5)]);
+    await bench([(82.5, 6), (82.5, 5)]);
+    await app.start(push);
+    current = app.active!.current!;
+    // Read back from storage, both times are there.
+    await app.saved;
+    expect((await open()).suggestion(current), (kg: 72.5, reps: 6));
+    // The second set goes on from the first.
+    app.logSet(75, 7);
+    expect(app.suggestion(app.active!.current!), (kg: 75.0, reps: 7));
+  });
+
   at('best sets and progress come from every finished workout', () async {
     final app = await open();
     final push = program.workouts.first;
@@ -292,13 +326,14 @@ void main() {
         "VALUES ('w', 'p', 'Push', 'red', 0)",
       );
     final upgraded = GymDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(upgraded, 3);
-    final saved = await DatabaseProgramStore(upgraded).loadProgram({});
-    expect(saved!.name, 'My split');
+    await verifier.migrateAndValidate(upgraded, 4);
+    final saved = (await DatabaseProgramStore(upgraded).loadPrograms({}))
+        .single;
+    expect(saved.name, 'My split');
     expect(saved.workouts.single.name, 'Push');
     // It still has to go to an account.
     final pending = await SyncStore(upgraded).pending();
-    expect(pending.single.kind, RecordKind.program);
+    expect((pending.single.kind, pending.single.id), (RecordKind.program, 'p'));
     await upgraded.close();
   });
 }

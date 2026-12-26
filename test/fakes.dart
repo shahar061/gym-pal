@@ -12,7 +12,7 @@ import 'package:gym_pal/models/session.dart';
 
 /// Keeps what is saved in memory, and can be told to fail.
 class FakeStore implements ProgramStore {
-  Program? program;
+  final programs = <String, Program>{};
   final exercises = <String, Exercise>{};
   bool failing = false;
   int programSaves = 0;
@@ -21,15 +21,19 @@ class FakeStore implements ProgramStore {
   Future<List<Exercise>> loadCustomExercises() async => [...exercises.values];
 
   @override
-  Future<Program?> loadProgram(Map<String, Exercise> exercises) async =>
-      program;
+  Future<List<Program>> loadPrograms(Map<String, Exercise> exercises) async => [
+    ...programs.values,
+  ];
 
   @override
-  Future<void> saveProgram(Program? program) async {
+  Future<void> saveProgram(Program program) async {
     if (failing) throw const FileSystemException('No space left');
     programSaves++;
-    this.program = program;
+    programs[program.id] = program;
   }
+
+  @override
+  Future<void> deleteProgram(String id) async => programs.remove(id);
 
   @override
   Future<void> saveCustomExercise(Exercise exercise) async {
@@ -56,12 +60,17 @@ class FakeSessionStore implements SessionStore {
   ];
 
   @override
-  Future<Map<String, List<LoggedSet>>> lastSets(Set<String> ids) async => {
-    for (final s in _finished.reversed)
-      for (final e in s.exercises)
-        if (ids.contains(e.exerciseId) && e.logged.isNotEmpty)
-          e.exerciseId: e.logged,
-  };
+  Future<Map<String, List<List<LoggedSet>>>> recentSets(Set<String> ids) async {
+    final found = <String, List<List<LoggedSet>>>{};
+    for (final s in _finished) {
+      for (final e in s.exercises) {
+        if (!ids.contains(e.exerciseId) || e.logged.isEmpty) continue;
+        final times = found[e.exerciseId] ??= [];
+        if (times.length < 2) times.add(e.logged);
+      }
+    }
+    return found;
+  }
 
   @override
   Future<Session?> loadSession(String id) async => sessions[id];

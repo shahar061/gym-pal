@@ -68,16 +68,23 @@ class _RestViewState extends State<RestView> {
     // Rounded up, so it shows 0:01 until it is really over.
     final shown = Duration(seconds: (left.inMilliseconds / 1000).ceil());
     final suggestion = sessions.suggestion(widget.next);
+    final warmUp = sessions.warmUp(widget.next);
     final number = widget.next.logged.length + 1;
     final setLabel = number > widget.next.sets
         ? 'Extra set'
         : 'Set $number of ${widget.next.sets}';
+    final (label, set) = warmUp == null
+        ? (setLabel, suggestion)
+        : (
+            'Warm-up ${warmUp.done + 1} of ${warmUp.sets.length}',
+            warmUp.sets[warmUp.done],
+          );
 
     Widget layer(Color color) => _Layer(
       color: color,
       time: shown,
       next: widget.next.name,
-      detail: '$setLabel, ${setText(suggestion.kg, suggestion.reps)}',
+      detail: '$label, ${setText(set.kg, set.reps)}',
       onChangeExercise: widget.onChangeExercise,
     );
 

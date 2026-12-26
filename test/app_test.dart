@@ -103,6 +103,27 @@ void main() {
     expect(find.textContaining('2 exercises, 6 sets'), findsOneWidget);
   });
 
+  testWidgets('another program can be made and switched back from', (
+    tester,
+  ) async {
+    await start(tester);
+    await tap(tester, find.text('Program'));
+    await tap(tester, find.text('Push pull legs'));
+    expect(find.text('3 workouts, in use'), findsOneWidget);
+    await tap(tester, find.text('New program'));
+    await tester.enterText(find.byType(TextField), 'Holiday');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Create program'));
+    expect(app.program!.name, 'Holiday');
+
+    await tap(tester, find.text('Holiday'));
+    expect(find.text('3 workouts, never done'), findsOneWidget);
+    await tap(tester, find.text('Push pull legs'));
+    expect(app.program!.name, 'Push pull legs');
+    await tap(tester, find.text('Today'));
+    expect(find.bySemanticsLabel('Start Push'), findsOneWidget);
+  });
+
   testWidgets('sets, reps and rest can be changed', (tester) async {
     await start(tester);
     await tap(tester, find.text('Program'));
@@ -389,6 +410,69 @@ void main() {
     expect(find.text('1 workout so far'), findsOneWidget);
   });
 
+  testWidgets('the next weight is suggested and explained', (tester) async {
+    await start(tester);
+    final push = app.program!.workouts.first;
+    await tester.runAsync(() async {
+      await sessions.start(push);
+      for (var i = 0; i < 4; i++) {
+        sessions.logSet(80, 8);
+      }
+      sessions.finish();
+      await sessions.saved;
+      await sessions.start(push);
+    });
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Resume'));
+    await tap(tester, find.text('Skip warm-up'));
+    await tap(tester, find.text('2.5 kg more than last time'));
+    expect(find.text('Why 82.5 kg?'), findsOneWidget);
+    await tap(tester, find.text('Stay at 80 kg'));
+    expect(find.text('Suggested: 82.5 kg'), findsOneWidget);
+    await tap(tester, find.text('Suggested: 82.5 kg'));
+    await tap(tester, find.text('Use 82.5 kg'));
+    await tap(tester, find.text('Log set'));
+    final set = sessions.active!.exercises.first.logged.single;
+    expect((set.kg, set.reps), (82.5, 6));
+
+    await tap(tester, find.text('Skip rest'));
+    expect(find.text('2.5 kg more than last time'), findsNothing);
+    await tap(tester, find.text('Finish'));
+    await tap(tester, find.text('Finish workout'));
+    await tap(tester, find.text('See next time'));
+    expect(find.text('Today 82.5 kg × 6'), findsOneWidget);
+    expect(find.text('Same, aim for 7'), findsOneWidget);
+    await tap(tester, find.text('Done'));
+    expect(find.bySemanticsLabel('Start Pull'), findsOneWidget);
+  });
+
+  testWidgets('warm-up sets come first and are not logged', (tester) async {
+    await start(tester);
+    final push = app.program!.workouts.first;
+    await tester.runAsync(() async {
+      await sessions.start(push);
+      sessions
+        ..logSet(80, 8)
+        ..finish();
+      await sessions.saved;
+      await sessions.start(push);
+    });
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Resume'));
+    expect(find.text('Warm-up 1 of 3'), findsOneWidget);
+    expect(find.text('Then 4 sets at 80 kg'), findsOneWidget);
+    expect(find.text('40 kg × 5'), findsOneWidget);
+    await tap(tester, find.text('Done'));
+    expect(find.text('Warm-up 2 of 3'), findsOneWidget);
+    await tap(tester, find.text('Done'));
+    await tap(tester, find.text('Done'));
+    expect(find.text('Set 1 of 4'), findsOneWidget);
+    expect(sessions.active!.loggedCount, 0);
+    await tap(tester, find.text('Log set'));
+    await tap(tester, find.text('Skip rest'));
+    expect(find.text('Set 2 of 4'), findsOneWidget);
+  });
+
   testWidgets('a workout goes on where it was when the app was closed', (
     tester,
   ) async {
@@ -486,6 +570,9 @@ void main() {
       await tap(tester, find.byTooltip('Edit program'));
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
+      await tap(tester, find.text('Push pull legs'));
+      await tap(tester, find.text('New program'));
+      await tap(tester, find.text('Start with push, pull, legs'));
       await tap(tester, find.text('Push').last);
       await tap(tester, find.byTooltip('Edit workout'));
       await tester.tapAt(const Offset(5, 5));
@@ -515,7 +602,25 @@ void main() {
       }
       await tester.pumpAndSettle();
       await tap(tester, find.text('See your workout'));
+      await tap(tester, find.text('See next time'));
       await tap(tester, find.text('Done'));
+      // Again, with a suggestion this time.
+      await tap(tester, find.text('Today'));
+      sessions.choose(app.program!.workouts.first.id);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Start'));
+      sessions.select(sessions.active!.exercises[1].id);
+      await tester.pumpAndSettle();
+      expect(find.text('Warm-up 1 of 3'), findsOneWidget);
+      await tap(tester, find.text('Done'));
+      await tap(tester, find.text('Skip warm-up'));
+      await tap(tester, find.textContaining('than last time'));
+      await tap(tester, find.textContaining('Stay at'));
+      await tap(tester, find.text('Finish'));
+      await tap(tester, find.text('Discard workout'));
+      // Until the message about it is gone.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       await tap(tester, find.text('History'));
       await tap(tester, find.text('Push').last);
@@ -549,6 +654,10 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('Program'));
     await check();
+    await tap(tester, find.text('Push pull legs'));
+    await check();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Push').last);
     await check();
     await tap(tester, find.text('Add exercise'));
@@ -570,11 +679,38 @@ void main() {
     await check();
     await tap(tester, find.text('Skip rest'));
     await check();
+    final first = sessions.active!.exercises.first.id;
+    sessions
+      ..select(sessions.active!.exercises[1].id)
+      ..logSet(60, 8)
+      ..skipRest()
+      ..select(first);
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Finish'));
     await check();
     await tap(tester, find.text('Finish workout'));
     await check();
+    await tap(tester, find.text('See next time'));
+    await check();
     await tap(tester, find.text('Done'));
+    sessions.choose(app.program!.workouts.first.id);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Start'));
+    await check();
+    sessions.select(sessions.active!.exercises[1].id);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Done'));
+    await check();
+    sessions.select(sessions.active!.exercises.first.id);
+    await tester.pumpAndSettle();
+    await tap(tester, find.textContaining('Same weight'));
+    await check();
+    await tap(tester, find.text('Got it'));
+    await tap(tester, find.text('Finish'));
+    await tap(tester, find.text('Discard workout'));
+    // Until the message about it is gone.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('History'));
     await check();
     await tap(tester, find.text('Muscles'));
