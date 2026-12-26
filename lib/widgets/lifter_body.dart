@@ -109,7 +109,7 @@ class Body {
         Vector3(math.sin(radians(degrees)), math.cos(radians(degrees)), 0);
 
     hip = Vector3(mix(a.hip.x, b.hip.x), mix(a.hip.y, b.hip.y), 0);
-    final angle = mix(a.lean, b.lean);
+    final angle = leanDegrees = mix(a.lean, b.lean);
     up = lean(angle);
     front = Vector3(up.y, -up.x, 0);
     chestUp = lean(angle + mix(a.curl, b.curl));
@@ -173,6 +173,7 @@ class Body {
   static const _bend = .25;
 
   late final Vector3 hip;
+  late final double leanDegrees;
   late final Vector3 waist;
   late final Vector3 shoulders;
 
@@ -208,4 +209,7 @@ class Body {
       : front * out + Vector3(0, 0, side);
 
   Vector3 get rightHand => arms.first.tip;
+
+  /// Halfway between the hands.
+  Vector3 get hands => (arms.first.tip + arms.last.tip) * .5;
 }
