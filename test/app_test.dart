@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:gym_pal/data/account_controller.dart';
 import 'package:gym_pal/data/cloud.dart';
 import 'package:gym_pal/data/database.dart';
+import 'package:gym_pal/data/pro_controller.dart';
+import 'package:gym_pal/data/pro_store.dart';
 import 'package:gym_pal/data/program_controller.dart';
 import 'package:gym_pal/data/session_controller.dart';
 import 'package:gym_pal/data/sync_store.dart';
@@ -43,7 +45,9 @@ void main() {
       sessions,
     );
     addTearDown(account.dispose);
-    return (program: app, sessions: sessions, account: account);
+    final pro = ProController(const NoProStore(), account, sessions);
+    addTearDown(pro.dispose);
+    return (program: app, sessions: sessions, account: account, pro: pro);
   }
 
   Future<void> start(WidgetTester tester, {bool starter = true}) async {

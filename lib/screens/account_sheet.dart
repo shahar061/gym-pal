@@ -2,12 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../account_scope.dart';
 import '../data/account_controller.dart';
+import '../config.dart';
 import '../models/program.dart';
+import '../pro_scope.dart';
 import '../session_scope.dart';
 import '../theme/gym_theme.dart';
 import '../widgets/counts.dart';
 import '../widgets/form_sheet.dart';
 import '../widgets/google_button.dart';
+import '../widgets/links.dart';
+import 'paywall_screen.dart';
 
 /// Opens the account. Has a red dot when the backup needs you.
 class AccountButton extends StatelessWidget {
@@ -59,11 +63,14 @@ class _AccountSheetState extends State<_AccountSheet> {
           ),
           const SizedBox(height: 24),
           GoogleButton(onSignedIn: () => Navigator.of(context).pop()),
+          const SizedBox(height: 8),
+          const _Pro(),
         ] else ...[
           Text(account.email, style: text.bodyLarge),
           const SizedBox(height: 16),
           _Backup(controller: controller),
           const SizedBox(height: 20),
+          const _Pro(),
           FilledButton(
             style: secondaryButtonStyle(),
             onPressed: _busy ? null : () => _signOut(controller),
@@ -116,7 +123,9 @@ class _AccountSheetState extends State<_AccountSheet> {
       title: 'Delete account?',
       message:
           'This deletes your program, your exercises and every workout you '
-          'logged, from your account and from this phone. It can’t be undone.',
+          'logged, from your account and from this phone. It can’t be undone.'
+          '${ProScope.of(context).isPro ? ' It doesn’t cancel a subscription. '
+                    'Do that in Google Play first.' : ''}',
       action: 'Delete everything',
       destructive: true,
     );
@@ -173,6 +182,38 @@ class _AccountSheetState extends State<_AccountSheet> {
         ),
       ) ??
       false;
+}
+
+/// Opens the page about Pro, or the place to cancel it.
+class _Pro extends StatelessWidget {
+  const _Pro();
+
+  @override
+  Widget build(BuildContext context) {
+    final pro = ProScope.of(context);
+    if (!pro.available) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: pro.isPro
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'You have Gym Pal Pro',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                TextButton(
+                  onPressed: () => openLink(Config.subscriptionsUrl),
+                  child: const Text('Change or cancel in Google Play'),
+                ),
+              ],
+            )
+          : FilledButton(
+              onPressed: () => PaywallScreen.open(context),
+              child: const Text('Gym Pal Pro'),
+            ),
+    );
+  }
 }
 
 /// One line on whether the account has everything.

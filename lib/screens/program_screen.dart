@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/pro_controller.dart';
 import '../data/program_controller.dart';
 import '../models/program.dart';
+import '../pro_scope.dart';
 import '../program_scope.dart';
 import '../theme/gym_theme.dart';
 import '../widgets/form_sheet.dart';
 import '../widgets/loaded_bar.dart';
 import '../widgets/message_view.dart';
+import 'limit_sheet.dart';
 import 'programs_sheet.dart';
 import 'workout_form.dart';
 import 'workout_screen.dart';
@@ -101,6 +104,11 @@ class ProgramScreen extends StatelessWidget {
     BuildContext context,
     ProgramController controller,
   ) async {
+    if (ProScope.of(context).limited &&
+        controller.program!.workouts.length >= ProController.freeWorkouts) {
+      if (!await showLimit(context, ProLimit.workouts)) return;
+      if (!context.mounted) return;
+    }
     final details = await showWorkoutForm(
       context,
       color: controller.suggestedColor,

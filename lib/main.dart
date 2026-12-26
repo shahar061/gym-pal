@@ -6,9 +6,11 @@ import 'app.dart';
 import 'data/account_controller.dart';
 import 'data/database.dart';
 import 'data/exercise_pool.dart';
+import 'data/pro_controller.dart';
 import 'data/program_controller.dart';
 import 'data/program_store.dart';
 import 'data/rest_alert.dart';
+import 'data/revenue_cat_store.dart';
 import 'data/session_controller.dart';
 import 'data/session_store.dart';
 import 'data/supabase_cloud.dart';
@@ -41,7 +43,12 @@ void main() {
           program,
           sessions,
         );
-        return (program: program, sessions: sessions, account: account);
+        return (
+          program: program,
+          sessions: sessions,
+          account: account,
+          pro: ProController(await openProStore(), account, sessions),
+        );
       },
     ),
   );

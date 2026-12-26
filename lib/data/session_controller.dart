@@ -126,9 +126,19 @@ class SessionController extends ChangeNotifier {
   List<LoggedSet> lastTime(SessionExercise e) =>
       _recent[e.exerciseId]?.firstOrNull ?? const [];
 
+  /// Whether to work out the next weight and warm-up sets, which is part of
+  /// Pro. Without it, last time's sets are repeated.
+  bool get coaching => _coaching;
+  bool _coaching = true;
+  set coaching(bool on) {
+    if (on == _coaching) return;
+    _coaching = on;
+    notifyListeners();
+  }
+
   /// What to lift this time, or null when there is nothing to go on.
   NextWeight? next(SessionExercise e) =>
-      NextWeight.after(e, _recent[e.exerciseId] ?? const []);
+      coaching ? NextWeight.after(e, _recent[e.exerciseId] ?? const []) : null;
 
   /// Exercises of this workout that repeat last time's weight instead.
   final _repeating = <String>{};
@@ -148,7 +158,7 @@ class SessionController extends ChangeNotifier {
   /// The warm-up sets before the first set of [e] and how many are done. Null
   /// when there are none, or none left.
   ({List<WarmUpSet> sets, int done})? warmUp(SessionExercise e) {
-    if (!e.usesBarbell || e.logged.isNotEmpty) return null;
+    if (!coaching || !e.usesBarbell || e.logged.isNotEmpty) return null;
     final sets = warmUpFor(suggestion(e).kg);
     final done = _warmedUp[e.id] ?? 0;
     return done < sets.length ? (sets: sets, done: done) : null;
