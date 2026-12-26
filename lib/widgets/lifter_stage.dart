@@ -270,17 +270,24 @@ class Stage {
       final hand = arm.tip;
       final along =
           axis ?? ((hand - arm.joint).cross(Vector3(0, 0, 1))..normalize());
-      toned([(hand - along * .1, .014), (hand + along * .1, .014)], Tone.steel);
-      for (final side in [1.0, -1.0]) {
-        disc(hand + along * (.11 * side), .065, .07, axis: along);
-      }
+      dumbbell(hand, along);
+    }
+  }
+
+  void dumbbell(Vector3 center, Vector3 along) {
+    toned([
+      (center - along * .1, .014),
+      (center + along * .1, .014),
+    ], Tone.steel);
+    for (final side in [1.0, -1.0]) {
+      disc(center + along * (.11 * side), .065, .07, axis: along);
     }
   }
 
   /// A pad against the lifter's back.
   void backrest(Body body, double length) {
     final angle = degrees(math.atan2(body.up.y, body.up.x));
-    final center = body.at(.5 - length / 2, -.135, 0);
+    final center = body.hip + body.up * (length / 2) - body.front * .135;
     box(
       center,
       Vector3(length, .06, .3),

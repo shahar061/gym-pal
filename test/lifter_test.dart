@@ -17,9 +17,9 @@ void main() {
     };
     expect(motions.keys, containsAll(starter));
     // They come first in the list.
-    expect(motions.keys.toSet(), {
-      for (final e in builtInExercises.take(67)) e.id,
-    });
+    final ids = [for (final e in builtInExercises) e.id];
+    expect(motions.keys, containsAll(ids.take(67)));
+    expect(ids, containsAll(motions.keys));
   });
 
   for (final MapEntry(key: id, value: motion) in motions.entries) {

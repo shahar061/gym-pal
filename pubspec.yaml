@@ -1,7 +1,7 @@
 name: gym_pal
 description: Build a workout program and log every set.
 publish_to: 'none'
-version: 0.6.1+8
+version: 0.6.2+9
 
 environment:
   sdk: ^3.14.0

@@ -1,5 +1,6 @@
 import 'package:vector_math/vector_math_64.dart';
 
+import '../lifter_body.dart';
 import '../lifter_stage.dart';
 
 /// Gear that several exercises share.
@@ -55,21 +56,139 @@ extension Gear on Stage {
     }
   }
 
-  void kettlebell(Vector3 top) {
-    toned([(top + Vector3(0, -.13, 0), .085)], Tone.plate);
+  /// Held at [top], hanging [down].
+  void kettlebell(Vector3 top, [Vector3? down]) {
+    final way = down ?? Vector3(0, -1, 0);
+    toned([(top + way * .13, .085)], Tone.plate);
     for (final side in [1.0, -1.0]) {
       rod(
-        top + Vector3(0, .01, .05 * side),
-        top + Vector3(0, -.09, .06 * side),
+        top - way * .01 + Vector3(0, 0, .05 * side),
+        top + way * .09 + Vector3(0, 0, .06 * side),
         radius: .014,
         tone: Tone.plate,
       );
     }
     rod(
-      top + Vector3(0, .01, -.05),
-      top + Vector3(0, .01, .05),
+      top - way * .01 - Vector3(0, 0, .05),
+      top - way * .01 + Vector3(0, 0, .05),
       radius: .014,
       tone: Tone.plate,
     );
+  }
+
+  /// A bench across the way the lifter faces.
+  void crossBench(double x, double height) {
+    box(
+      Vector3(x, height / 2 - .04, 0),
+      Vector3(.2, height - .07, .8),
+      Tone.frame,
+    );
+    box(Vector3(x, height - .035, 0), Vector3(.3, .07, 1), Tone.pad);
+  }
+
+  void declineBench(Body body) {
+    box(Vector3(-.1, .15, 0), Vector3(.08, .3, .26), Tone.frame);
+    box(Vector3(.55, .24, 0), Vector3(.08, .48, .2), Tone.frame);
+    box(Vector3(.62, .53, 0), Vector3(.36, .07, .26), Tone.pad, angle: 15);
+    backrest(body, .84);
+    rod(
+      Vector3(.86, .5, -.24),
+      Vector3(.86, .5, .24),
+      radius: .05,
+      tone: Tone.pad,
+    );
+  }
+
+  /// An incline bench with the lifter's chest on it.
+  void chestPad(Body body) {
+    final back = depthOf(body.front) < 0;
+    box(
+      body.at(.23, .15, 0),
+      Vector3(.62, .06, .28),
+      Tone.pad,
+      angle: 90 - body.leanDegrees,
+      // Hides the lifter when seen from the front.
+      depth: back ? null : depthOf(body.at(.2, 0, 0)) + .12,
+      behind: back,
+    );
+    final foot = body.at(.3, .18, 0);
+    box(
+      Vector3(foot.x, foot.y / 2, 0),
+      Vector3(.08, foot.y, .1),
+      Tone.frame,
+      behind: false,
+    );
+  }
+
+  /// The rails of a Smith machine, for a bar at [x].
+  void smithRails(double x) {
+    for (final side in [1.0, -1.0]) {
+      final z = .54 * side;
+      rod(Vector3(x, 0, z), Vector3(x, 2.1, z), radius: .02, tone: Tone.frame);
+      box(Vector3(x, .03, z), Vector3(.7, .06, .08), Tone.frame);
+    }
+    rod(
+      Vector3(x, 2.1, -.54),
+      Vector3(x, 2.1, .54),
+      radius: .02,
+      tone: Tone.frame,
+    );
+  }
+
+  /// A cable tower on each side, with pulleys at [height]. With [crossed]
+  /// each hand holds the cable from the other side.
+  void towers(Body body, double height, {double x = 0, bool crossed = false}) {
+    for (final arm in body.arms) {
+      final side = arm.root.z.sign * (crossed ? -1 : 1);
+      box(
+        Vector3(x, 1.05, 1.05 * side),
+        Vector3(.14, 2.1, .1),
+        Tone.frame,
+        behind: depthOf(Vector3(0, 0, side)) < 0,
+      );
+      final pulley = Vector3(x, height, .98 * side);
+      rod(pulley, arm.tip, radius: .006);
+      disc(pulley, .045, .03, axis: Vector3(1, 0, 0));
+    }
+  }
+
+  /// A straight handle in both hands, reaching [half] to each side.
+  void handle(Vector3 center, double half) => rod(
+    center - Vector3(0, 0, half),
+    center + Vector3(0, 0, half),
+    radius: .014,
+  );
+
+  /// A rope from [knot] to both hands.
+  void rope(Body body, Vector3 knot) {
+    for (final arm in body.arms) {
+      rod(knot, arm.tip, tone: Tone.pad);
+    }
+  }
+
+  void legPress(Body body) {
+    final foot = body.legs.first.tip;
+    final plate = Vector3(foot.x + .02, foot.y + .13, 0);
+    this
+      ..box(Vector3(-.12, .13, 0), Vector3(.5, .26, .3), Tone.frame)
+      ..box(Vector3(.02, .28, 0), Vector3(.34, .07, .34), Tone.pad)
+      ..backrest(body, .76)
+      ..box(plate, Vector3(.05, .42, .5), Tone.steel, angle: 45, behind: false);
+    for (final side in [1.0, -1.0]) {
+      this
+        ..rod(
+          Vector3(.05, .2, .31 * side),
+          Vector3(1, 1.15, .31 * side),
+          radius: .025,
+          tone: Tone.frame,
+        )
+        ..box(
+          Vector3(1, .57, .31 * side),
+          Vector3(.06, 1.14, .06),
+          Tone.frame,
+          behind: false,
+        )
+        ..disc(plate + Vector3(.06, -.02, .36 * side), .17, .05);
+    }
   }
 }

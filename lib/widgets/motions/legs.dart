@@ -72,37 +72,7 @@ final legsMotions = {
     back: 'Press',
     yaw: 30,
     mat: (-.5, 1.15),
-    gear: (stage, body) {
-      final foot = body.legs.first.tip;
-      final plate = Vector3(foot.x + .02, foot.y + .13, 0);
-      stage
-        ..box(Vector3(-.12, .13, 0), Vector3(.5, .26, .3), Tone.frame)
-        ..box(Vector3(.02, .28, 0), Vector3(.34, .07, .34), Tone.pad)
-        ..backrest(body, .76)
-        ..box(
-          plate,
-          Vector3(.05, .42, .5),
-          Tone.steel,
-          angle: 45,
-          behind: false,
-        );
-      for (final side in [1.0, -1.0]) {
-        stage
-          ..rod(
-            Vector3(.05, .2, .31 * side),
-            Vector3(1, 1.15, .31 * side),
-            radius: .025,
-            tone: Tone.frame,
-          )
-          ..box(
-            Vector3(1, .57, .31 * side),
-            Vector3(.06, 1.14, .06),
-            Tone.frame,
-            behind: false,
-          )
-          ..disc(plate + Vector3(.06, -.02, .36 * side), .17, .05);
-      }
-    },
+    gear: (stage, body) => stage.legPress(body),
   ),
   'Standing_Calf_Raises': Motion(
     start: Pose(
@@ -572,5 +542,604 @@ final legsMotions = {
         ..disc(Vector3(.72, knee.y + .06, .06), .12, .04)
         ..disc(Vector3(.72, knee.y + .06, -.06), .12, .04);
     },
+  ),
+  'Bodyweight_Squat': Motion(
+    start: Pose(
+      hip: Vector2(0, .94),
+      lean: 2,
+      hand: Vector3(.4, 1.2, .1),
+      elbow: Vector3(0, -1, .4),
+      ankle: Vector3(0, .09, .17),
+      knee: Vector3(1, 0, .35),
+    ),
+    end: Pose(
+      hip: Vector2(-.25, .47),
+      lean: 32,
+      hand: Vector3(.52, .93, .1),
+      elbow: Vector3(0, -1, .4),
+      ankle: Vector3(0, .09, .17),
+      knee: Vector3(1, 0, .35),
+    ),
+    out: 'Lower',
+    back: 'Stand up',
+    mat: (-.55, .65),
+    gear: (stage, body) {},
+  ),
+  'Dumbbell_Squat': Motion(
+    start: Pose(
+      hip: Vector2(0, .94),
+      lean: 2,
+      hand: Vector3(.05, .88, .3),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .17),
+      knee: Vector3(1, 0, .35),
+    ),
+    end: Pose(
+      hip: Vector2(-.24, .48),
+      lean: 34,
+      hand: Vector3(.06, .36, .32),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .17),
+      knee: Vector3(1, 0, .35),
+    ),
+    out: 'Lower',
+    back: 'Stand up',
+    mat: (-.55, .5),
+    gear: (stage, body) => stage.dumbbells(body, Vector3(1, 0, 0)),
+  ),
+  'Smith_Machine_Squat': Motion(
+    start: Pose(
+      hip: Vector2(.1, .92),
+      lean: 0,
+      hand: Vector3(-.03, -.1, .36),
+      elbow: Vector3(.6, -.5, .2),
+      ankle: Vector3(.18, .09, .17),
+      knee: Vector3(1, 0, .35),
+      handsHeld: true,
+    ),
+    end: Pose(
+      hip: Vector2(-.06, .47),
+      lean: 20,
+      hand: Vector3(-.03, -.1, .36),
+      elbow: Vector3(.6, -.5, .2),
+      ankle: Vector3(.18, .09, .17),
+      knee: Vector3(1, 0, .35),
+      handsHeld: true,
+    ),
+    out: 'Lower',
+    back: 'Stand up',
+    mat: (-.45, .55),
+    matWidth: 1.2,
+    gear: (stage, body) => stage
+      ..smithRails(body.at(0, -.1, 0).x)
+      ..barbell(body.at(0, -.1, 0)),
+  ),
+  'Barbell_Lunge': Motion(
+    start: Pose(
+      hip: Vector2(0, .94),
+      lean: 3,
+      hand: Vector3(-.03, -.1, .36),
+      elbow: Vector3(.6, -.5, .2),
+      ankle: Vector3(0, .09, .12),
+      handsHeld: true,
+      left: Side(ankle: Vector3(0, .09, -.1), toes: 0),
+    ),
+    end: Pose(
+      hip: Vector2(.1, .52),
+      lean: 3,
+      hand: Vector3(-.03, -.1, .36),
+      elbow: Vector3(.6, -.5, .2),
+      ankle: Vector3(.45, .09, .1),
+      handsHeld: true,
+      left: Side(ankle: Vector3(-.42, .16, -.1), toes: -60),
+    ),
+    ankleVia: Vector3(.25, .17, .1),
+    out: 'Step and lower',
+    back: 'Push back',
+    yaw: -30,
+    mat: (-.65, .75),
+    gear: (stage, body) => stage.barbell(body.at(0, -.1, 0)),
+  ),
+  'Dumbbell_Rear_Lunge': Motion(
+    start: Pose(
+      hip: Vector2(0, .94),
+      lean: 3,
+      hand: Vector3(.06, .91, .28),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+      left: Side(ankle: Vector3(0, .09, -.1), toes: 0),
+    ),
+    end: Pose(
+      hip: Vector2(-.35, .52),
+      lean: 3,
+      hand: Vector3(-.29, .49, .28),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+      left: Side(ankle: Vector3(-.87, .16, -.1), toes: -60),
+    ),
+    out: 'Step back and lower',
+    back: 'Push back',
+    yaw: -30,
+    mat: (-1.1, .4),
+    gear: (stage, body) => stage.dumbbells(body, Vector3(1, 0, 0)),
+  ),
+  'Dumbbell_Step_Ups': Motion(
+    start: Pose(
+      hip: Vector2(.05, .9),
+      lean: 12,
+      hand: Vector3(.16, .85, .3),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.38, .44, .1),
+      left: Side(ankle: Vector3(0, .09, -.1), toes: 0),
+    ),
+    end: Pose(
+      hip: Vector2(.36, 1.29),
+      lean: 2,
+      hand: Vector3(.4, 1.25, .28),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.38, .44, .1),
+      left: Side(ankle: Vector3(.34, .68, -.1), toes: -15),
+    ),
+    out: 'Step up',
+    back: 'Step down',
+    liftsFirst: true,
+    yaw: -35,
+    mat: (-.4, .8),
+    matWidth: 0.9,
+    gear: (stage, body) {
+      stage
+        ..box(Vector3(.44, .175, 0), Vector3(.42, .35, .7), Tone.frame)
+        ..dumbbells(body, Vector3(1, 0, 0));
+    },
+  ),
+  'Stiff-Legged_Barbell_Deadlift': Motion(
+    start: Pose(
+      hip: Vector2(0, .94),
+      lean: 3,
+      hand: Vector3(.13, .91, .24),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+      knee: Vector3(1, 0, .1),
+    ),
+    end: Pose(
+      hip: Vector2(-.13, .93),
+      lean: 82,
+      hand: Vector3(.28, .47, .24),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+      knee: Vector3(1, 0, .1),
+    ),
+    out: 'Lower',
+    back: 'Stand up',
+    yaw: 50,
+    mat: (-.4, .6),
+    gear: (stage, body) => stage.barbell(body.rightHand),
+  ),
+  'Stiff-Legged_Dumbbell_Deadlift': Motion(
+    start: Pose(
+      hip: Vector2(0, .94),
+      lean: 3,
+      hand: Vector3(.13, .91, .2),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+      knee: Vector3(1, 0, .1),
+    ),
+    end: Pose(
+      hip: Vector2(-.13, .93),
+      lean: 82,
+      hand: Vector3(.28, .48, .2),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+      knee: Vector3(1, 0, .1),
+    ),
+    out: 'Lower',
+    back: 'Stand up',
+    yaw: 50,
+    mat: (-.4, .6),
+    gear: (stage, body) => stage.dumbbells(body, Vector3(0, 0, 1)),
+  ),
+  'Good_Morning': Motion(
+    start: Pose(
+      hip: Vector2(0, .94),
+      lean: 3,
+      hand: Vector3(-.03, -.1, .36),
+      elbow: Vector3(.6, -.5, .2),
+      ankle: Vector3(0, .09, .12),
+      handsHeld: true,
+    ),
+    end: Pose(
+      hip: Vector2(-.24, .87),
+      lean: 75,
+      hand: Vector3(-.03, -.1, .36),
+      elbow: Vector3(.6, -.5, .2),
+      ankle: Vector3(0, .09, .12),
+      handsHeld: true,
+    ),
+    out: 'Lower',
+    back: 'Stand up',
+    yaw: 50,
+    mat: (-.45, .6),
+    gear: (stage, body) => stage.barbell(body.at(0, -.1, 0)),
+  ),
+  'Barbell_Glute_Bridge': Motion(
+    start: Pose(
+      hip: Vector2(.1, .12),
+      lean: -90,
+      hand: Vector3(.1, .3, .3),
+      elbow: Vector3(0, -.3, 1),
+      ankle: Vector3(.47, .09, .13),
+      knee: Vector3(0, 1, .1),
+    ),
+    end: Pose(
+      hip: Vector2(.034, .36),
+      lean: -120,
+      hand: Vector3(-.05, .51, .3),
+      elbow: Vector3(0, -.3, 1),
+      ankle: Vector3(.47, .09, .13),
+      knee: Vector3(0, 1, .1),
+    ),
+    out: 'Lift',
+    back: 'Lower',
+    liftsFirst: true,
+    yaw: -40,
+    mat: (-.75, .75),
+    gear: (stage, body) => stage.barbell(body.rightHand),
+  ),
+  'Butt_Lift_Bridge': Motion(
+    start: Pose(
+      hip: Vector2(.1, .12),
+      lean: -90,
+      hand: Vector3(.12, .05, .28),
+      elbow: Vector3(0, 0, 1),
+      ankle: Vector3(.47, .09, .13),
+      knee: Vector3(0, 1, .1),
+    ),
+    end: Pose(
+      hip: Vector2(.034, .36),
+      lean: -120,
+      hand: Vector3(.12, .05, .28),
+      elbow: Vector3(0, 0, 1),
+      ankle: Vector3(.47, .09, .13),
+      knee: Vector3(0, 1, .1),
+    ),
+    out: 'Lift',
+    back: 'Lower',
+    liftsFirst: true,
+    yaw: 35,
+    mat: (-.75, .75),
+    gear: (stage, body) {},
+  ),
+  'Pull_Through': Motion(
+    start: Pose(
+      hip: Vector2(-.25, .82),
+      lean: 65,
+      hand: Vector3(-.06, .52, .06),
+      elbow: Vector3(1, 0, .6),
+      ankle: Vector3(0, .09, .22),
+    ),
+    end: Pose(
+      hip: Vector2(0, .93),
+      lean: -2,
+      hand: Vector3(.14, .9, .06),
+      elbow: Vector3(1, 0, .6),
+      ankle: Vector3(0, .09, .22),
+    ),
+    handVia: Vector3(.09, .69, .06),
+    out: 'Stand up',
+    back: 'Lower',
+    liftsFirst: true,
+    yaw: -30,
+    mat: (-1.2, .5),
+    gear: (stage, body) {
+      final hands = body.hands;
+      final knot = hands + (Vector3(-.9, .2, 0) - hands).normalized() * .15;
+      stage
+        ..cable(-.95, .2, [knot], tall: 1.6)
+        ..rope(body, knot);
+    },
+  ),
+  'Thigh_Abductor': Motion(
+    start: Pose(
+      hip: Vector2(0, .53),
+      lean: -8,
+      hand: Vector3(0, .5, .25),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.42, .15, .09),
+      knee: Vector3(1, 1, .1),
+    ),
+    end: Pose(
+      hip: Vector2(0, .53),
+      lean: -8,
+      hand: Vector3(0, .5, .25),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.34, .15, .42),
+      knee: Vector3(.8, 1, 1.2),
+    ),
+    out: 'Open up',
+    back: 'Close slowly',
+    liftsFirst: true,
+    yaw: -60,
+    mat: (-.6, .65),
+    matWidth: 1.1,
+    gear: (stage, body) {
+      stage
+        ..seat()
+        ..backrest(body, .66)
+        ..tower(-.42, 1.4);
+      for (final leg in body.legs) {
+        final pad = leg.joint + Vector3(-.03, -.02, .1 * leg.root.z.sign);
+        stage
+          ..toned([
+            (pad - Vector3(.07, 0, 0), .05),
+            (pad + Vector3(.07, 0, 0), .05),
+          ], Tone.pad)
+          ..rod(
+            Vector3(0, .3, .1 * leg.root.z.sign),
+            pad,
+            radius: .02,
+            tone: Tone.frame,
+          );
+      }
+    },
+  ),
+  'Thigh_Adductor': Motion(
+    start: Pose(
+      hip: Vector2(0, .53),
+      lean: -8,
+      hand: Vector3(0, .5, .25),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.34, .15, .42),
+      knee: Vector3(.8, 1, 1.2),
+    ),
+    end: Pose(
+      hip: Vector2(0, .53),
+      lean: -8,
+      hand: Vector3(0, .5, .25),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.42, .15, .09),
+      knee: Vector3(1, 1, .1),
+    ),
+    out: 'Squeeze',
+    back: 'Open slowly',
+    liftsFirst: true,
+    yaw: -60,
+    mat: (-.6, .65),
+    matWidth: 1.1,
+    gear: (stage, body) {
+      stage
+        ..seat()
+        ..backrest(body, .66)
+        ..tower(-.42, 1.4);
+      for (final leg in body.legs) {
+        final pad = leg.joint + Vector3(-.03, -.02, -.09 * leg.root.z.sign);
+        stage
+          ..toned([
+            (pad - Vector3(.07, 0, 0), .05),
+            (pad + Vector3(.07, 0, 0), .05),
+          ], Tone.pad)
+          ..rod(
+            Vector3(0, .3, .1 * leg.root.z.sign),
+            pad,
+            radius: .02,
+            tone: Tone.frame,
+          );
+      }
+    },
+  ),
+  'One-Arm_Kettlebell_Swings': Motion(
+    start: Pose(
+      hip: Vector2(-.25, .74),
+      lean: 60,
+      hand: Vector3(-.08, .5, .04),
+      elbow: Vector3(1, 0, .5),
+      ankle: Vector3(0, .09, .22),
+      left: Side(hand: Vector3(-.1, .6, -.42), elbow: Vector3(-1, .3, -.5)),
+    ),
+    end: Pose(
+      hip: Vector2(0, .93),
+      lean: -3,
+      hand: Vector3(.53, 1.32, .1),
+      elbow: Vector3(1, 0, .5),
+      ankle: Vector3(0, .09, .22),
+      left: Side(hand: Vector3(-.15, .95, -.42), elbow: Vector3(-1, .3, -.5)),
+    ),
+    handVia: Vector3(.4, .85, .07),
+    out: 'Swing up',
+    back: 'Let it fall',
+    liftsFirst: true,
+    yaw: -35,
+    mat: (-.6, .75),
+    gear: (stage, body) {
+      final arm = body.arms.first;
+      stage.kettlebell(
+        arm.tip,
+        (arm.tip - arm.root)
+          ..z = 0
+          ..normalize(),
+      );
+    },
+  ),
+  'Trap_Bar_Deadlift': Motion(
+    start: Pose(
+      hip: Vector2(-.22, .55),
+      lean: 45,
+      hand: Vector3(.04, .36, .3),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+    ),
+    end: Pose(
+      hip: Vector2(0, .94),
+      lean: 0,
+      hand: Vector3(.03, .9, .3),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .09, .12),
+    ),
+    out: 'Lift',
+    back: 'Lower',
+    liftsFirst: true,
+    yaw: -40,
+    mat: (-.6, .55),
+    matWidth: 1,
+    gear: (stage, body) {
+      final c = Vector3(body.rightHand.x, body.rightHand.y, 0);
+      final ring = [
+        Vector3(.34, 0, .18),
+        Vector3(0, 0, .45),
+        Vector3(-.34, 0, .18),
+        Vector3(-.34, 0, -.18),
+        Vector3(0, 0, -.45),
+        Vector3(.34, 0, -.18),
+      ];
+      for (var i = 0; i < 6; i++) {
+        stage.rod(c + ring[i], c + ring[(i + 1) % 6], radius: .016);
+      }
+      for (final side in [1.0, -1.0]) {
+        stage
+          ..rod(c + Vector3(-.21, 0, .3 * side), c + Vector3(.21, 0, .3 * side))
+          ..rod(c + Vector3(0, 0, .45 * side), c + Vector3(0, 0, .78 * side))
+          ..disc(c + Vector3(0, 0, .6 * side), .2, .05);
+      }
+    },
+  ),
+  'Calf_Press_On_The_Leg_Press_Machine': Motion(
+    start: Pose(
+      hip: Vector2(0, .4),
+      lean: -50,
+      hand: Vector3(0, .36, .27),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.565, .965, .14),
+      knee: Vector3(-.7, .7, .25),
+      toes: 110,
+    ),
+    end: Pose(
+      hip: Vector2(0, .4),
+      lean: -50,
+      hand: Vector3(0, .36, .27),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.6, 1, .14),
+      knee: Vector3(-.7, .7, .25),
+      toes: 160,
+    ),
+    out: 'Push',
+    back: 'Let back',
+    liftsFirst: true,
+    yaw: 30,
+    mat: (-.5, 1.15),
+    gear: (stage, body) => stage.legPress(body),
+  ),
+  'One-Legged_Cable_Kickback': Motion(
+    start: Pose(
+      hip: Vector2(-.05, .93),
+      lean: 22,
+      hand: Vector3(.56, 1.12, .12),
+      elbow: Vector3(0, -1, .4),
+      ankle: Vector3(.12, .17, .1),
+      toes: 0,
+      left: Side(ankle: Vector3(-.02, .09, -.1), toes: 0),
+    ),
+    end: Pose(
+      hip: Vector2(-.05, .93),
+      lean: 28,
+      hand: Vector3(.56, 1.12, .12),
+      elbow: Vector3(0, -1, .4),
+      ankle: Vector3(-.62, .37, .1),
+      toes: -55,
+      left: Side(ankle: Vector3(-.02, .09, -.1), toes: 0),
+    ),
+    ankleVia: Vector3(-.25, .15, .1),
+    out: 'Kick back',
+    back: 'Lower',
+    liftsFirst: true,
+    yaw: -30,
+    mat: (-.75, .85),
+    gear: (stage, body) => stage
+      ..cable(.6, .15, [body.legs.first.tip], tall: 1.6)
+      ..rod(Vector3(.58, 1.12, -.16), Vector3(.58, 1.12, .16), radius: .016),
+  ),
+  'Plie_Dumbbell_Squat': Motion(
+    start: Pose(
+      hip: Vector2(0, .88),
+      lean: 2,
+      hand: Vector3(.1, .88, .05),
+      elbow: Vector3(0, 0, 1),
+      ankle: Vector3(0, .09, .38),
+      knee: Vector3(.6, 0, 1),
+    ),
+    end: Pose(
+      hip: Vector2(-.1, .5),
+      lean: 14,
+      hand: Vector3(.08, .45, .05),
+      elbow: Vector3(0, 0, 1),
+      ankle: Vector3(0, .09, .38),
+      knee: Vector3(.6, 0, 1),
+    ),
+    out: 'Lower',
+    back: 'Stand up',
+    mat: (-.5, .5),
+    matWidth: 1.1,
+    gear: (stage, body) =>
+        stage.dumbbell(body.hands - Vector3(0, .1, 0), Vector3(0, 1, 0)),
+  ),
+  'Standing_Dumbbell_Calf_Raise': Motion(
+    start: Pose(
+      hip: Vector2(0, .96),
+      lean: 0,
+      hand: Vector3(.03, .92, .28),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(0, .13, .1),
+      toes: 10,
+    ),
+    end: Pose(
+      hip: Vector2(.04, 1.084),
+      lean: 0,
+      hand: Vector3(.07, 1.044, .28),
+      elbow: Vector3(-1, 0, .3),
+      ankle: Vector3(.04, .25, .1),
+      toes: -45,
+    ),
+    out: 'Rise',
+    back: 'Lower',
+    liftsFirst: true,
+    yaw: 50,
+    gear: (stage, body) {
+      stage
+        ..box(Vector3(.2, .04, 0), Vector3(.24, .08, .5), Tone.frame)
+        ..dumbbells(body, Vector3(1, 0, 0));
+    },
+  ),
+  'Mountain_Climbers': Motion(
+    start: Pose(
+      hip: Vector2(0, .49),
+      lean: 74.5,
+      hand: Vector3(.48, .05, .24),
+      elbow: Vector3(-1, .3, .8),
+      ankle: Vector3(-.05, .2, .1),
+      knee: Vector3(1, -.6, .1),
+      toes: -60,
+      left: Side(
+        ankle: Vector3(-.78, .17, -.1),
+        knee: Vector3(1, -.6, -.1),
+        toes: -75,
+      ),
+    ),
+    end: Pose(
+      hip: Vector2(0, .49),
+      lean: 74.5,
+      hand: Vector3(.48, .05, .24),
+      elbow: Vector3(-1, .3, .8),
+      ankle: Vector3(-.78, .17, .1),
+      knee: Vector3(1, -.6, .1),
+      toes: -75,
+      left: Side(
+        ankle: Vector3(-.05, .2, -.1),
+        knee: Vector3(1, -.6, -.1),
+        toes: -60,
+      ),
+    ),
+    out: 'Switch',
+    back: 'Switch',
+    yaw: -35,
+    mat: (-.95, .9),
+    gear: (stage, body) {},
   ),
 };
