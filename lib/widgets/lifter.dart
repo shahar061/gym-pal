@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/exercise.dart';
 import '../theme/gym_theme.dart';
-import 'lifter_motions.dart';
+import 'lifter_motion.dart';
 import 'lifter_stage.dart';
 
 /// Paints one moment of an exercise.
@@ -59,7 +59,7 @@ class LifterPainter extends CustomPainter {
 
   Stage _stage(double reach, double yaw, Map<BodyMuscle, Color> working) {
     final stage = Stage(yaw: yaw, colors: colors)
-      ..mat(motion.mat.$1, motion.mat.$2);
+      ..mat(motion.mat.$1, motion.mat.$2, motion.matWidth);
     final body = motion.body(reach);
     motion.gear(stage, body);
     return stage..lifter(body, working);
