@@ -187,9 +187,9 @@ class Stage {
     ));
   }
 
-  void mat(double from, double to) => box(
+  void mat(double from, double to, double width) => box(
     Vector3((from + to) / 2, -.01, 0),
-    Vector3(to - from, .02, .7),
+    Vector3(to - from, .02, width),
     Tone.mat,
     depth: _behind * 2,
   );
@@ -246,23 +246,33 @@ class Stage {
     }
   }
 
-  /// A loaded bar through [center].
-  void barbell(Vector3 center) {
+  /// A loaded bar through [center], [half] as long to each side.
+  void barbell(Vector3 center, {double half = .86, double plate = .2}) {
     final middle = Vector3(center.x, center.y, 0);
-    rod(middle - Vector3(0, 0, .86), middle + Vector3(0, 0, .86));
+    rod(middle - Vector3(0, 0, half), middle + Vector3(0, 0, half));
     for (final side in [1.0, -1.0]) {
       final out = depthOf(Vector3(0, 0, side)) >= 0 ? .03 : -.03;
-      disc(middle + Vector3(0, 0, .62 * side), .2, .04);
-      disc(middle + Vector3(0, 0, .67 * side), .15, .04, lift: out);
+      final inner = half - .24;
+      disc(middle + Vector3(0, 0, inner * side), plate, .04);
+      disc(
+        middle + Vector3(0, 0, (inner + .05) * side),
+        plate * .75,
+        .04,
+        lift: out,
+      );
     }
   }
 
-  void dumbbells(Body body, Vector3 axis) {
-    for (final arm in body.arms) {
+  /// One in each hand, or in the right hand only. Without an [axis] they are
+  /// held like a hammer.
+  void dumbbells(Body body, [Vector3? axis, bool left = true]) {
+    for (final arm in left ? body.arms : body.arms.take(1)) {
       final hand = arm.tip;
-      toned([(hand - axis * .1, .014), (hand + axis * .1, .014)], Tone.steel);
+      final along =
+          axis ?? ((hand - arm.joint).cross(Vector3(0, 0, 1))..normalize());
+      toned([(hand - along * .1, .014), (hand + along * .1, .014)], Tone.steel);
       for (final side in [1.0, -1.0]) {
-        disc(hand + axis * (.11 * side), .065, .07, axis: axis);
+        disc(hand + along * (.11 * side), .065, .07, axis: along);
       }
     }
   }
@@ -283,24 +293,32 @@ class Stage {
     );
   }
 
-  /// A cable from the top or side of a tower at [x] to [end].
-  void cable(double x, double height, List<Vector3> ends, {double arm = 0}) {
-    final behind = depthOf(Vector3(1, 0, 0)) < 0;
+  /// A cable from a tower at [x], in front of the lifter or behind them, to
+  /// each of [ends]. [arm] carries the pulley out over the lifter.
+  void cable(
+    double x,
+    double height,
+    List<Vector3> ends, {
+    double arm = 0,
+    double tall = 2.12,
+  }) {
+    final way = x.sign;
+    final behind = depthOf(Vector3(way, 0, 0)) < 0;
     box(
-      Vector3(x + .1, 1.06, 0),
-      Vector3(.12, 2.12, .3),
+      Vector3(x + .1 * way, tall / 2, 0),
+      Vector3(.12, tall, .3),
       Tone.frame,
       behind: behind,
     );
     if (arm > 0) {
       box(
-        Vector3(x + .1 - arm / 2, height + .06, 0),
+        Vector3(x + (.1 - arm / 2) * way, height + .06, 0),
         Vector3(arm + .1, .07, .08),
         Tone.frame,
         behind: false,
       );
     }
-    final pulley = Vector3(x + .04 - arm, height, 0);
+    final pulley = Vector3(x + (.04 - arm) * way, height, 0);
     disc(pulley, .045, .03);
     for (final end in ends) {
       rod(pulley, end, radius: .006);
@@ -316,17 +334,20 @@ class Stage {
         (body.at(down, out, side), r);
     toned([on(-.26, .015, 0, .1)], Tone.skin);
     toned([on(-.15, .005, 0, .055), on(-.04, .005, 0, .06)], Tone.skin);
-    toned(
-      [
-        for (final side in [1.0, -1.0]) ...[
-          on(0, 0, .12 * side, .09),
-          on(.2, 0, .1 * side, .1),
-          on(.4, 0, .075 * side, .085),
+    // Chest and belly apart, because the back can bend between them.
+    for (final spots in const [
+      [(0.0, .12, .09), (.2, .1, .1), (.25, .096, .098)],
+      [(.25, .096, .098), (.4, .075, .085)],
+    ]) {
+      toned(
+        [
+          for (final side in [1.0, -1.0])
+            for (final (down, z, r) in spots) on(down, 0, z * side, r),
         ],
-      ],
-      Tone.skin,
-      depth: trunk,
-    );
+        Tone.skin,
+        depth: trunk,
+      );
+    }
     toned(
       [
         for (final side in [1.0, -1.0]) ...[
@@ -341,9 +362,8 @@ class Stage {
     /// A muscle on the torso covers it from one side and hides on the other.
     void patch(BodyMuscle m, List<(double, double, double, double)> spots) {
       for (final side in [1.0, -1.0]) {
-        final (_, out, z, _) = spots.first;
-        final facing =
-            depthOf(body.front * out + Vector3(0, 0, z * side * .4)) >= 0;
+        final (down, out, z, _) = spots.first;
+        final facing = depthOf(body.outward(down, out, z * side * .4)) >= 0;
         balls(
           [for (final (down, out, z, r) in spots) on(down, out, z * side, r)],
           muscle(m),
@@ -443,7 +463,8 @@ class Stage {
         depth: depthOf(mix(root, elbow, .3)) + .04,
       );
     }
-    for (final leg in body.legs) {
+    for (final (i, leg) in body.legs.indexed) {
+      final toes = body.feet[i];
       final (root, knee, ankle) = (leg.root, leg.joint, leg.tip);
       final middle = depthOf(mix(root, knee, .5));
       toned(
@@ -476,12 +497,10 @@ class Stage {
         (.35, .05),
         (.7, .03),
       ]);
-      final sole = body.toes.y.abs() > .99
-          ? Vector3(1, 0, 0)
-          : Vector3(body.toes.y, -body.toes.x, 0);
+      final sole = Vector3(toes.y, -toes.x, 0);
       toned([
         (ankle + sole * .045, .042),
-        (ankle + sole * .055 + body.toes * .14, .032),
+        (ankle + sole * .055 + toes * .14, .032),
       ], Tone.shoes);
     }
   }

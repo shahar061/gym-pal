@@ -10,12 +10,16 @@ import 'fakes.dart';
 void main() {
   final byId = {for (final e in builtInExercises) e.id: e};
 
-  test('every starter exercise has an animation', () {
+  test('the usual gym lifts have an animation', () {
     final starter = {
       for (final w in starterProgram(byId).workouts)
         for (final e in w.exercises) e.exercise.id,
     };
-    expect(motions.keys.toSet(), starter);
+    expect(motions.keys, containsAll(starter));
+    // They come first in the list.
+    expect(motions.keys.toSet(), {
+      for (final e in builtInExercises.take(67)) e.id,
+    });
   });
 
   for (final MapEntry(key: id, value: motion) in motions.entries) {
@@ -30,7 +34,8 @@ void main() {
           ]) {
             // No joint jumps, which it would if a direction flipped.
             expect((now.joint - last.joint).length, lessThan(.05));
-            expect((now.tip - last.tip).length, lessThan(.05));
+            // The feet go furthest, in a hanging leg raise.
+            expect((now.tip - last.tip).length, lessThan(.06));
             expect(now.joint.y, greaterThan(.04));
             expect((now.joint - now.root).length, closeTo(now.upper, .001));
             expect((now.tip - now.joint).length, closeTo(now.lower, .001));
