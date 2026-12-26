@@ -73,7 +73,7 @@ class LifterPainter extends CustomPainter {
       else
         motion.yaw,
     ]) {
-      for (final reach in [0.0, .5, 1.0]) {
+      for (final reach in [0.0, .25, .5, .75, 1.0]) {
         final bounds = _stage(reach, side, const {}).bounds;
         room = room?.expandToInclude(bounds) ?? bounds;
       }
@@ -92,9 +92,11 @@ class LifterPainter extends CustomPainter {
 /// Runs the reps, unless the phone is set to show less motion.
 mixin _Reps<T extends StatefulWidget>
     on State<T>, SingleTickerProviderStateMixin<T> {
+  Motion get motion;
+
   late final reps = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3400),
+    duration: motion.duration,
     // Someone who presses play wants to see it at its normal speed.
     animationBehavior: AnimationBehavior.preserve,
   );
@@ -141,6 +143,9 @@ class LifterCard extends StatefulWidget {
 
 class _LifterCardState extends State<LifterCard>
     with SingleTickerProviderStateMixin, _Reps {
+  @override
+  Motion get motion => widget.motion;
+
   late final _yaw = ValueNotifier(widget.motion.yaw);
 
   @override
@@ -255,6 +260,9 @@ class LifterOnColor extends StatefulWidget {
 
 class _LifterOnColorState extends State<LifterOnColor>
     with SingleTickerProviderStateMixin, _Reps {
+  @override
+  Motion get motion => widget.motion;
+
   late final _yaw = ValueNotifier(widget.motion.yaw);
 
   @override
