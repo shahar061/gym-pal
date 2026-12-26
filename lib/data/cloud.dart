@@ -2,8 +2,9 @@
 /// them.
 enum RecordKind { program, exercise, session }
 
-/// There is one program for now, so it always has this id in the account.
-const currentProgram = 'current';
+/// Before there could be several programs, the only one had this id in the
+/// account. Its data has the program's own id.
+const onlyProgram = 'current';
 
 /// One program, own exercise or finished workout, as the account keeps it.
 class CloudRecord {
