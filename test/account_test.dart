@@ -57,8 +57,8 @@ class Phone {
   }
 
   Future<Object?> stored() async {
-    final loaded = await DatabaseProgramStore(db).loadProgram(const {});
-    return loaded == null ? null : programToJson(loaded);
+    final all = await DatabaseProgramStore(db).loadPrograms(const {});
+    return all.isEmpty ? null : programToJson(all.first);
   }
 }
 
@@ -200,25 +200,78 @@ void main() {
   });
 
   for (final keepHere in [true, false]) {
-    test('two programs: ${keepHere ? 'this phone' : 'account'} wins', () async {
+    test(
+      'two programs: use the one ${keepHere ? 'here' : 'in the account'}',
+      () async {
+        a.program.createStarterProgram();
+        a.program.renameProgram('From A');
+        await a.signIn();
+        b.program.createStarterProgram();
+        b.program.renameProgram('From B');
+        await b.program.saved;
+        await b.account.signIn();
+        while (b.account.choice == null) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(b.account.choice!.inAccount.name, 'From A');
+        b.account.choice!.choose(here: keepHere);
+        await b.account.sync();
+        await a.account.sync();
+        final name = keepHere ? 'From B' : 'From A';
+        expect(
+          (a.program.program!.name, b.program.program!.name),
+          (name, name),
+        );
+        // Neither is lost.
+        expect(a.program.programs, hasLength(2));
+        expect(b.program.programs, hasLength(2));
+      },
+    );
+  }
+
+  test(
+    'several programs and switching between them reach other phones',
+    () async {
       a.program.createStarterProgram();
-      a.program.renameProgram('From A');
+      a.program.createEmptyProgram(name: 'Holiday');
       await a.signIn();
-      b.program.createStarterProgram();
-      b.program.renameProgram('From B');
-      await b.program.saved;
-      await b.account.signIn();
-      while (b.account.choice == null) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      expect(b.account.choice!.inAccount.name, 'From A');
-      b.account.choice!.choose(here: keepHere);
+      await b.signIn();
+      expect(
+        [for (final p in b.program.programs) p.name],
+        ['Holiday', 'Push pull legs'],
+      );
+      b.program.useProgram(b.program.programs.last.id);
       await b.account.sync();
       await a.account.sync();
-      final name = keepHere ? 'From B' : 'From A';
-      expect((a.program.program!.name, b.program.program!.name), (name, name));
-    });
-  }
+      expect(a.program.program!.name, 'Push pull legs');
+      a.program.deleteProgram();
+      await a.account.sync();
+      await b.account.sync();
+      expect(b.program.programs.single.name, 'Holiday');
+    },
+  );
+
+  test('a program from before there were several still comes in', () async {
+    a.program.createStarterProgram();
+    await a.signIn();
+    final id = a.program.program!.id;
+    // An older version uploads it without the time it was used.
+    final old = programToJson(a.program.program!.copyWith(name: 'Old phone'))
+      ..remove('usedAt');
+    CloudRecord record(Map<String, dynamic>? data) =>
+        CloudRecord(kind: RecordKind.program, id: onlyProgram, data: data);
+    await a.cloud.upload([record(old)]);
+    await a.account.sync();
+    expect(a.program.programs.single.name, 'Old phone');
+    expect(a.program.program!.id, id);
+
+    // What changed here and isn't uploaded yet is newer.
+    a.program.renameProgram('New phone');
+    await a.account.sync();
+    await b.signIn();
+    expect(a.program.programs.single.name, 'New phone');
+    expect(b.program.programs.single.name, 'New phone');
+  });
 
   test('signing out empties the phone but not the account', () async {
     a.program.createStarterProgram();

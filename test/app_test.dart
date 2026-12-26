@@ -103,6 +103,27 @@ void main() {
     expect(find.textContaining('2 exercises, 6 sets'), findsOneWidget);
   });
 
+  testWidgets('another program can be made and switched back from', (
+    tester,
+  ) async {
+    await start(tester);
+    await tap(tester, find.text('Program'));
+    await tap(tester, find.text('Push pull legs'));
+    expect(find.text('3 workouts, in use'), findsOneWidget);
+    await tap(tester, find.text('New program'));
+    await tester.enterText(find.byType(TextField), 'Holiday');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Create program'));
+    expect(app.program!.name, 'Holiday');
+
+    await tap(tester, find.text('Holiday'));
+    expect(find.text('3 workouts, never done'), findsOneWidget);
+    await tap(tester, find.text('Push pull legs'));
+    expect(app.program!.name, 'Push pull legs');
+    await tap(tester, find.text('Today'));
+    expect(find.bySemanticsLabel('Start Push'), findsOneWidget);
+  });
+
   testWidgets('sets, reps and rest can be changed', (tester) async {
     await start(tester);
     await tap(tester, find.text('Program'));
@@ -486,6 +507,9 @@ void main() {
       await tap(tester, find.byTooltip('Edit program'));
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
+      await tap(tester, find.text('Push pull legs'));
+      await tap(tester, find.text('New program'));
+      await tap(tester, find.text('Start with push, pull, legs'));
       await tap(tester, find.text('Push').last);
       await tap(tester, find.byTooltip('Edit workout'));
       await tester.tapAt(const Offset(5, 5));
@@ -549,6 +573,10 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('Program'));
     await check();
+    await tap(tester, find.text('Push pull legs'));
+    await check();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Push').last);
     await check();
     await tap(tester, find.text('Add exercise'));
