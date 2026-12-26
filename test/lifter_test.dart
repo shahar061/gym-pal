@@ -25,17 +25,24 @@ void main() {
   for (final MapEntry(key: id, value: motion) in motions.entries) {
     test('$id moves smoothly and stays above the floor', () {
       var before = motion.body(0);
-      for (var i = 0; i <= 100; i++) {
-        final body = motion.body(motion.at(i / 100).reach);
+      // Moves with steps, such as a muscle-up, are quicker.
+      final quick = motion.steps.isNotEmpty;
+      // Two frames at a time.
+      final ticks = motion.duration.inMilliseconds ~/ 34;
+      for (var i = 0; i <= ticks; i++) {
+        final body = motion.body(motion.at(i / ticks).reach);
         for (var side = 0; side < 2; side++) {
           for (final (now, last) in [
             (body.arms[side], before.arms[side]),
             (body.legs[side], before.legs[side]),
           ]) {
             // No joint jumps, which it would if a direction flipped.
-            expect((now.joint - last.joint).length, lessThan(.05));
+            expect(
+              (now.joint - last.joint).length,
+              lessThan(quick ? .08 : .05),
+            );
             // The feet go furthest, in a hanging leg raise.
-            expect((now.tip - last.tip).length, lessThan(.06));
+            expect((now.tip - last.tip).length, lessThan(quick ? .08 : .06));
             expect(now.joint.y, greaterThan(.04));
             expect((now.joint - now.root).length, closeTo(now.upper, .001));
             expect((now.tip - now.joint).length, closeTo(now.lower, .001));

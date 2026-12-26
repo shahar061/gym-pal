@@ -247,9 +247,18 @@ class Stage {
   }
 
   /// A loaded bar through [center], [half] as long to each side.
-  void barbell(Vector3 center, {double half = .86, double plate = .2}) {
+  void barbell(
+    Vector3 center, {
+    double half = .86,
+    double plate = .2,
+    double radius = .012,
+  }) {
     final middle = Vector3(center.x, center.y, 0);
-    rod(middle - Vector3(0, 0, half), middle + Vector3(0, 0, half));
+    rod(
+      middle - Vector3(0, 0, half),
+      middle + Vector3(0, 0, half),
+      radius: radius,
+    );
     for (final side in [1.0, -1.0]) {
       final out = depthOf(Vector3(0, 0, side)) >= 0 ? .03 : -.03;
       final inner = half - .24;
@@ -339,8 +348,9 @@ class Stage {
 
     Ball on(double down, double out, double side, double r) =>
         (body.at(down, out, side), r);
-    toned([on(-.26, .015, 0, .1)], Tone.skin);
-    toned([on(-.15, .005, 0, .055), on(-.04, .005, 0, .06)], Tone.skin);
+    final neck = body.at(-.04, .005, 0);
+    toned([(neck + body.headUp * .22 + body.chestFront * .01, .1)], Tone.skin);
+    toned([(neck + body.headUp * .11, .055), (neck, .06)], Tone.skin);
     // Chest and belly apart, because the back can bend between them.
     for (final spots in const [
       [(0.0, .12, .09), (.2, .1, .1), (.25, .096, .098)],
@@ -439,7 +449,7 @@ class Stage {
       );
     }
 
-    for (final arm in body.arms) {
+    for (final (i, arm) in body.arms.indexed) {
       final (root, elbow, hand) = (arm.root, arm.joint, arm.tip);
       toned([(root, .056), (elbow, .042)], Tone.skin);
       toned([
@@ -447,7 +457,11 @@ class Stage {
         (mix(elbow, hand, .35), .044),
         (hand, .03),
       ], Tone.skin);
-      toned([(hand, .042)], Tone.skin);
+      if (body.palms.isEmpty) {
+        toned([(hand, .042)], Tone.skin);
+      } else {
+        toned([(hand, .034), (body.palms[i], .036)], Tone.skin);
+      }
       bulge(BodyMuscle.triceps, root, elbow, arm.bend, .028, const [
         (.25, .044),
         (.55, .043),
@@ -504,7 +518,7 @@ class Stage {
         (.35, .05),
         (.7, .03),
       ]);
-      final sole = Vector3(toes.y, -toes.x, 0);
+      final sole = body.soles[i];
       toned([
         (ankle + sole * .045, .042),
         (ankle + sole * .055 + toes * .14, .032),

@@ -46,7 +46,7 @@ dart run tool/build_exercises.dart path/to/exercises.json
 
 ## Exercise animations
 
-The 67 usual gym lifts, which come first in the exercise list, and 75 other common ones have a 3D animation, drawn by the app itself. Each one is two poses and the gear around them, in `lib/widgets/motions/`, under the exercise's id. To animate another exercise, add an entry there. Exercises without one only show the body figure.
+Most exercises have a 3D animation, drawn by the app itself. Each one is two poses, sometimes with steps in between, and the gear around them, in `lib/widgets/motions/`, under the exercise's id. Exercises that look the same share one, by the list in `lib/widgets/lifter_motions.dart`. To animate another exercise, add an entry there. Exercises without one only show the body figure.
 
 ## Test builds on your phone
 
