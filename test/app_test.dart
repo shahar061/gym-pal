@@ -424,6 +424,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     await tap(tester, find.text('Resume'));
+    await tap(tester, find.text('Skip warm-up'));
     await tap(tester, find.text('2.5 kg more than last time'));
     expect(find.text('Why 82.5 kg?'), findsOneWidget);
     await tap(tester, find.text('Stay at 80 kg'));
@@ -443,6 +444,33 @@ void main() {
     expect(find.text('Same, aim for 7'), findsOneWidget);
     await tap(tester, find.text('Done'));
     expect(find.bySemanticsLabel('Start Pull'), findsOneWidget);
+  });
+
+  testWidgets('warm-up sets come first and are not logged', (tester) async {
+    await start(tester);
+    final push = app.program!.workouts.first;
+    await tester.runAsync(() async {
+      await sessions.start(push);
+      sessions
+        ..logSet(80, 8)
+        ..finish();
+      await sessions.saved;
+      await sessions.start(push);
+    });
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Resume'));
+    expect(find.text('Warm-up 1 of 3'), findsOneWidget);
+    expect(find.text('Then 4 sets at 80 kg'), findsOneWidget);
+    expect(find.text('40 kg × 5'), findsOneWidget);
+    await tap(tester, find.text('Done'));
+    expect(find.text('Warm-up 2 of 3'), findsOneWidget);
+    await tap(tester, find.text('Done'));
+    await tap(tester, find.text('Done'));
+    expect(find.text('Set 1 of 4'), findsOneWidget);
+    expect(sessions.active!.loggedCount, 0);
+    await tap(tester, find.text('Log set'));
+    await tap(tester, find.text('Skip rest'));
+    expect(find.text('Set 2 of 4'), findsOneWidget);
   });
 
   testWidgets('a workout goes on where it was when the app was closed', (
@@ -583,6 +611,9 @@ void main() {
       await tap(tester, find.text('Start'));
       sessions.select(sessions.active!.exercises[1].id);
       await tester.pumpAndSettle();
+      expect(find.text('Warm-up 1 of 3'), findsOneWidget);
+      await tap(tester, find.text('Done'));
+      await tap(tester, find.text('Skip warm-up'));
       await tap(tester, find.textContaining('than last time'));
       await tap(tester, find.textContaining('Stay at'));
       await tap(tester, find.text('Finish'));
@@ -648,6 +679,13 @@ void main() {
     await check();
     await tap(tester, find.text('Skip rest'));
     await check();
+    final first = sessions.active!.exercises.first.id;
+    sessions
+      ..select(sessions.active!.exercises[1].id)
+      ..logSet(60, 8)
+      ..skipRest()
+      ..select(first);
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Finish'));
     await check();
     await tap(tester, find.text('Finish workout'));
@@ -659,6 +697,12 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('Start'));
     await check();
+    sessions.select(sessions.active!.exercises[1].id);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Done'));
+    await check();
+    sessions.select(sessions.active!.exercises.first.id);
+    await tester.pumpAndSettle();
     await tap(tester, find.textContaining('Same weight'));
     await check();
     await tap(tester, find.text('Got it'));

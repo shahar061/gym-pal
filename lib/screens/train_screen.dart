@@ -21,6 +21,7 @@ import 'exercise_screen.dart';
 import 'next_weight_sheet.dart';
 import 'rest_view.dart';
 import 'set_form.dart';
+import 'warm_up_view.dart';
 
 /// The workout being done: log a set, rest, repeat.
 class TrainScreen extends StatefulWidget {
@@ -66,6 +67,7 @@ class _TrainScreenState extends State<TrainScreen> {
         rest != null &&
         current != null &&
         rest.left(clock.now()) > Duration.zero;
+    final warmUp = current == null ? null : _sessions.warmUp(current);
     return AnnotatedRegion(
       value: color.onFill == GymColors.white && !resting
           ? SystemUiOverlayStyle.light
@@ -91,6 +93,15 @@ class _TrainScreenState extends State<TrainScreen> {
                       top: !_sessions.saveFailed,
                       child: current == null
                           ? _allDone()
+                          : warmUp != null
+                          ? WarmUpView(
+                              exercise: current,
+                              sets: warmUp.sets,
+                              done: warmUp.done,
+                              color: color,
+                              onFinish: _finish,
+                              onChangeExercise: _pickExercise,
+                            )
                           : _LogView(
                               // Starts over from the suggestion at every set.
                               key: ValueKey(
@@ -137,7 +148,7 @@ class _TrainScreenState extends State<TrainScreen> {
                   child: const Text('Add or change a set'),
                 ),
                 FilledButton(
-                  style: _bigButton,
+                  style: bigButtonStyle,
                   onPressed: _finish,
                   child: const Text(
                     'See your workout',
@@ -269,7 +280,8 @@ class _TrainScreenState extends State<TrainScreen> {
   }
 }
 
-final _bigButton = FilledButton.styleFrom(
+/// The main button while training.
+final bigButtonStyle = FilledButton.styleFrom(
   backgroundColor: GymColors.ink,
   foregroundColor: GymColors.white,
   minimumSize: const Size.fromHeight(76),
@@ -322,25 +334,12 @@ class _LogViewState extends State<_LogView> {
         final short = box.maxHeight < 680;
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 10, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      number > _exercise.sets
-                          ? 'Extra set'
-                          : 'Set $number of ${_exercise.sets}',
-                      style: body.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(foregroundColor: _ink),
-                    onPressed: widget.onFinish,
-                    child: const Text('Finish'),
-                  ),
-                ],
-              ),
+            TrainHeader(
+              label: number > _exercise.sets
+                  ? 'Extra set'
+                  : 'Set $number of ${_exercise.sets}',
+              color: _ink,
+              onFinish: widget.onFinish,
             ),
             Expanded(
               child: LayoutBuilder(
@@ -488,7 +487,7 @@ class _LogViewState extends State<_LogView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: FilledButton(
-                style: _bigButton,
+                style: bigButtonStyle,
                 onPressed: () {
                   HapticFeedback.mediumImpact();
                   sessions.logSet(set.kg, set.reps);
@@ -587,6 +586,44 @@ class _NextPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Which set this is, and the way out.
+class TrainHeader extends StatelessWidget {
+  const TrainHeader({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.onFinish,
+  });
+
+  final String label;
+  final Color color;
+  final VoidCallback onFinish;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 10, 0),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: color),
+          onPressed: onFinish,
+          child: const Text('Finish'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The exercise's name. Opens the list of exercises.
