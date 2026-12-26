@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:gym_pal/data/cloud.dart';
+import 'package:gym_pal/data/pro_store.dart';
 import 'package:gym_pal/data/program_store.dart';
 import 'package:gym_pal/data/rest_alert.dart';
 import 'package:gym_pal/data/session_store.dart';
@@ -12,7 +13,7 @@ import 'package:gym_pal/models/session.dart';
 
 /// Keeps what is saved in memory, and can be told to fail.
 class FakeStore implements ProgramStore {
-  Program? program;
+  final programs = <String, Program>{};
   final exercises = <String, Exercise>{};
   bool failing = false;
   int programSaves = 0;
@@ -21,15 +22,19 @@ class FakeStore implements ProgramStore {
   Future<List<Exercise>> loadCustomExercises() async => [...exercises.values];
 
   @override
-  Future<Program?> loadProgram(Map<String, Exercise> exercises) async =>
-      program;
+  Future<List<Program>> loadPrograms(Map<String, Exercise> exercises) async => [
+    ...programs.values,
+  ];
 
   @override
-  Future<void> saveProgram(Program? program) async {
+  Future<void> saveProgram(Program program) async {
     if (failing) throw const FileSystemException('No space left');
     programSaves++;
-    this.program = program;
+    programs[program.id] = program;
   }
+
+  @override
+  Future<void> deleteProgram(String id) async => programs.remove(id);
 
   @override
   Future<void> saveCustomExercise(Exercise exercise) async {
@@ -56,12 +61,17 @@ class FakeSessionStore implements SessionStore {
   ];
 
   @override
-  Future<Map<String, List<LoggedSet>>> lastSets(Set<String> ids) async => {
-    for (final s in _finished.reversed)
-      for (final e in s.exercises)
-        if (ids.contains(e.exerciseId) && e.logged.isNotEmpty)
-          e.exerciseId: e.logged,
-  };
+  Future<Map<String, List<List<LoggedSet>>>> recentSets(Set<String> ids) async {
+    final found = <String, List<List<LoggedSet>>>{};
+    for (final s in _finished) {
+      for (final e in s.exercises) {
+        if (!ids.contains(e.exerciseId) || e.logged.isEmpty) continue;
+        final times = found[e.exerciseId] ??= [];
+        if (times.length < 2) times.add(e.logged);
+      }
+    }
+    return found;
+  }
 
   @override
   Future<Session?> loadSession(String id) async => sessions[id];
@@ -123,6 +133,53 @@ class FakeRestAlert implements RestAlert {
 
   @override
   Future<void> cancel() async => at = next = null;
+}
+
+/// Sells Pro without money.
+class FakeProStore implements ProStore {
+  FakeProStore({bool on = false}) {
+    _pro.add(on);
+  }
+
+  final _pro = StreamController<bool>();
+  String? accountId;
+  bool online = true;
+
+  /// Someone else's phone paid for it before.
+  bool boughtBefore = false;
+
+  void set({required bool on}) => _pro.add(on);
+
+  @override
+  bool get available => true;
+
+  @override
+  Stream<bool> get pro => _pro.stream;
+
+  @override
+  Future<void> useAccount(String? id) async => accountId = id;
+
+  @override
+  Future<List<ProOffer>> offers() async {
+    if (!online) throw const ProException('Google Play didn’t answer.');
+    return const [
+      ProOffer(plan: ProPlan.forever, price: r'$49.99'),
+      ProOffer(plan: ProPlan.monthly, price: r'$2.99'),
+      ProOffer(plan: ProPlan.yearly, price: r'$19.99', freeDays: 14),
+    ];
+  }
+
+  @override
+  Future<bool> buy(ProOffer offer) async {
+    set(on: true);
+    return true;
+  }
+
+  @override
+  Future<bool> restore() async {
+    if (boughtBefore) set(on: true);
+    return boughtBefore;
+  }
 }
 
 /// Accounts that several phones can sign in to. Data goes through JSON, as on

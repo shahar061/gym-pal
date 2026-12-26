@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -8,20 +11,20 @@ import 'program_store.dart';
 import 'saver.dart';
 import 'starter_program.dart';
 
-/// Holds the program being edited. Every change shows at once and is then
-/// written to the [ProgramStore].
+/// Holds the programs, of which one is in use and can be edited. Every change
+/// shows at once and is then written to the [ProgramStore].
 class ProgramController extends ChangeNotifier {
-  ProgramController._(this._store, this._builtIn, this._custom, this._program);
+  ProgramController._(this._store, this._builtIn, this._custom, this._programs);
 
   static Future<ProgramController> load(
     ProgramStore store,
     List<Exercise> builtIn,
   ) async {
     final custom = await store.loadCustomExercises();
-    final program = await store.loadProgram({
+    final programs = await store.loadPrograms({
       for (final e in [...builtIn, ...custom]) e.id: e,
     });
-    return ProgramController._(store, builtIn, custom, program);
+    return ProgramController._(store, builtIn, custom, programs);
   }
 
   static const _uuid = Uuid();
@@ -29,9 +32,13 @@ class ProgramController extends ChangeNotifier {
   final ProgramStore _store;
   final List<Exercise> _builtIn;
   List<Exercise> _custom;
-  Program? _program;
+  List<Program> _programs;
 
-  Program? get program => _program;
+  /// Every program, the last used first.
+  List<Program> get programs => _programs;
+
+  /// The one in use.
+  Program? get program => _programs.firstOrNull;
 
   /// Everything you can add to a workout, your own exercises first.
   List<Exercise> get pool => [
@@ -49,27 +56,54 @@ class ProgramController extends ChangeNotifier {
   String? nameOf(String exerciseId) => exercise(exerciseId)?.name;
 
   Workout? workout(String id) =>
-      _program?.workouts.where((w) => w.id == id).firstOrNull;
+      program?.workouts.where((w) => w.id == id).firstOrNull;
 
-  // Program
+  // Programs
 
   void createStarterProgram() =>
-      _setProgram(starterProgram({for (final e in _builtIn) e.id: e}));
+      _use(starterProgram({for (final e in _builtIn) e.id: e}));
 
-  void createEmptyProgram() => _setProgram(
-    Program(id: _uuid.v4(), name: 'My program', workouts: const []),
-  );
+  void createEmptyProgram({String name = 'My program'}) =>
+      _use(Program(id: _uuid.v4(), name: name, workouts: const []));
 
-  void renameProgram(String name) =>
-      _setProgram(_program!.copyWith(name: name));
+  /// Switches to another program.
+  void useProgram(String id) {
+    if (id == program?.id) return;
+    if (_programs.where((p) => p.id == id).firstOrNull case final p?) _use(p);
+  }
 
-  void deleteProgram() => _setProgram(null);
+  /// Puts [program] first, also on a phone whose clock is behind.
+  void _use(Program program) {
+    // Whole milliseconds, which is what storage keeps.
+    var now = clock.now().millisecondsSinceEpoch;
+    if (this.program?.usedAt case final last?) {
+      now = math.max(now, last.millisecondsSinceEpoch + 1);
+    }
+    final used = program.copyWith(
+      usedAt: DateTime.fromMillisecondsSinceEpoch(now),
+    );
+    _programs = [
+      used,
+      for (final p in _programs)
+        if (p.id != program.id) p,
+    ];
+    _saveProgram(used.id, used);
+  }
+
+  void renameProgram(String name) => _setProgram(program!.copyWith(name: name));
+
+  /// Deletes the program in use. The one used before it takes its place.
+  void deleteProgram() {
+    final id = program!.id;
+    _programs = _programs.sublist(1);
+    _saveProgram(id, null);
+  }
 
   // Workouts
 
   /// The color used least so far, for the next workout.
   PlateColor get suggestedColor {
-    final used = [for (final w in _program!.workouts) w.color];
+    final used = [for (final w in program!.workouts) w.color];
     int uses(PlateColor c) => used.where((u) => u == c).length;
     return PlateColor.values.reduce((a, b) => uses(b) < uses(a) ? b : a);
   }
@@ -77,7 +111,7 @@ class ProgramController extends ChangeNotifier {
   /// Adds a workout at the end and returns its id.
   String addWorkout(String name, PlateColor color) {
     final workout = Workout(id: _uuid.v4(), name: name, color: color);
-    insertWorkout(_program!.workouts.length, workout);
+    insertWorkout(program!.workouts.length, workout);
     return workout.id;
   }
 
@@ -140,27 +174,30 @@ class ProgramController extends ChangeNotifier {
   void updateCustomExercise(Exercise exercise) {
     _custom = [for (final e in _custom) e.id == exercise.id ? exercise : e];
     // Workouts hold the exercise itself, so refresh it there too. Only its id
-    // is stored with the program, so the program needs no save.
-    _program = _program?.copyWith(
-      workouts: [
-        for (final w in _program!.workouts)
-          w.copyWith(
-            exercises: [
-              for (final p in w.exercises)
-                p.exercise.id == exercise.id
-                    ? p.copyWith(exercise: exercise)
-                    : p,
-            ],
-          ),
-      ],
-    );
+    // is stored with a program, so no program needs a save.
+    _programs = [for (final p in _programs) _withExercise(p, exercise)];
     _saveExercise(exercise);
   }
 
+  static Program _withExercise(Program program, Exercise exercise) =>
+      program.copyWith(
+        workouts: [
+          for (final w in program.workouts)
+            w.copyWith(
+              exercises: [
+                for (final p in w.exercises)
+                  p.exercise.id == exercise.id
+                      ? p.copyWith(exercise: exercise)
+                      : p,
+              ],
+            ),
+        ],
+      );
+
   void _editWorkouts(void Function(List<Workout> all) edit) {
-    final workouts = [..._program!.workouts];
+    final workouts = [...program!.workouts];
     edit(workouts);
-    _setProgram(_program!.copyWith(workouts: workouts));
+    _setProgram(program!.copyWith(workouts: workouts));
   }
 
   void _editWorkout(String id, Workout Function(Workout w) edit) =>
@@ -185,7 +222,9 @@ class ProgramController extends ChangeNotifier {
     onChanged: notifyListeners,
     onSaved: () => onSaved?.call(),
   );
-  bool _programUnsaved = false;
+
+  /// Null for a program to delete.
+  final _programsUnsaved = <String, Program?>{};
   final _exercisesUnsaved = <String, Exercise>{};
 
   /// Called after changes have reached storage.
@@ -194,9 +233,14 @@ class ProgramController extends ChangeNotifier {
   /// True when the last change is on screen but not in storage.
   bool get saveFailed => _saver.failed;
 
-  void _setProgram(Program? program) {
-    _program = program;
-    _programUnsaved = true;
+  /// Changes the program in use.
+  void _setProgram(Program program) {
+    _programs = [program, ..._programs.skip(1)];
+    _saveProgram(program.id, program);
+  }
+
+  void _saveProgram(String id, Program? program) {
+    _programsUnsaved[id] = program;
     notifyListeners();
     _saver.save();
   }
@@ -214,10 +258,13 @@ class ProgramController extends ChangeNotifier {
         _exercisesUnsaved.remove(exercise.id);
       }
     }
-    if (_programUnsaved) {
-      final program = _program;
-      await _store.saveProgram(program);
-      if (identical(program, _program)) _programUnsaved = false;
+    for (final MapEntry(key: id, value: program) in [
+      ..._programsUnsaved.entries,
+    ]) {
+      program == null
+          ? await _store.deleteProgram(id)
+          : await _store.saveProgram(program);
+      if (identical(_programsUnsaved[id], program)) _programsUnsaved.remove(id);
     }
   }
 
@@ -227,14 +274,14 @@ class ProgramController extends ChangeNotifier {
   /// Shows what is in storage, after a sync has changed it there. Does nothing
   /// if the user changes something meanwhile: that is newer.
   Future<void> reload() async {
-    final (program, custom) = (_program, _custom);
+    final (programs, custom) = (_programs, _custom);
     final newCustom = await _store.loadCustomExercises();
-    final newProgram = await _store.loadProgram({
+    final newPrograms = await _store.loadPrograms({
       for (final e in [..._builtIn, ...newCustom]) e.id: e,
     });
-    if (!identical(program, _program) || !identical(custom, _custom)) return;
+    if (!identical(programs, _programs) || !identical(custom, _custom)) return;
     _custom = newCustom;
-    _program = newProgram;
+    _programs = newPrograms;
     notifyListeners();
   }
 }

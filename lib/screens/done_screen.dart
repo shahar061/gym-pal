@@ -7,10 +7,14 @@ import '../data/session_controller.dart';
 import '../models/exercise.dart';
 import '../models/session.dart';
 import '../models/training.dart';
+import '../pro_scope.dart';
 import '../program_scope.dart';
+import '../session_scope.dart';
 import '../theme/gym_theme.dart';
 import '../widgets/counts.dart';
 import '../widgets/body_figure.dart';
+import 'next_time_screen.dart';
+import 'pro_preview_screen.dart';
 
 /// The muscles you just trained and your best set of each exercise.
 class DoneScreen extends StatelessWidget {
@@ -79,9 +83,21 @@ class DoneScreen extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Done'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    if (session.loggedCount > 0)
+                      FilledButton(
+                        style: secondaryButtonStyle(),
+                        onPressed: () => _showNextTime(context),
+                        child: const Text('See next time'),
+                      ),
+                    FilledButton(
+                      onPressed: () => _done(context),
+                      child: const Text('Done'),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -89,6 +105,26 @@ class DoneScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _showNextTime(BuildContext context) {
+    final limited = ProScope.of(context).limited;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => limited
+            ? ProPreviewScreen(finished: finished)
+            : NextTimeScreen(finished: finished),
+      ),
+    );
+  }
+
+  /// Pro is offered once, after the very first workout.
+  void _done(BuildContext context) {
+    final first = SessionScope.of(context).history.length == 1;
+    if (first && ProScope.of(context).limited) {
+      if (finished.session.loggedCount > 0) return _showNextTime(context);
+    }
+    Navigator.of(context).pop();
   }
 
   /// Sets per muscle, and the ones that only helped.

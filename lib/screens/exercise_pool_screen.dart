@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/exercise_pool.dart';
+import '../data/pro_controller.dart';
 import '../data/program_controller.dart';
 import '../models/exercise.dart';
+import '../pro_scope.dart';
 import '../program_scope.dart';
 import '../theme/gym_theme.dart';
 import '../widgets/counts.dart';
 import '../widgets/form_sheet.dart';
 import 'exercise_form.dart';
 import 'exercise_screen.dart';
+import 'limit_sheet.dart';
 
 /// Picks exercises to add to a workout. Pops with the ones picked, in the order
 /// they were tapped.
@@ -165,6 +168,10 @@ class _ExercisePoolScreenState extends State<ExercisePoolScreen> {
   }
 
   Future<void> _create(ProgramController controller, String query) async {
+    final own = controller.pool.where((e) => e.custom).length;
+    if (ProScope.of(context).limited && own >= ProController.freeExercises) {
+      if (!await showLimit(context, ProLimit.exercises) || !mounted) return;
+    }
     final details = await showExerciseForm(
       context,
       name: query,

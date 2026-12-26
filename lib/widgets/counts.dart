@@ -46,6 +46,14 @@ String kgText(double kg) =>
 String shortSetText(LoggedSet set) =>
     set.kg == 0 ? count(set.reps, 'rep') : '${kgText(set.kg)} kg × ${set.reps}';
 
+/// "82.5 kg × 7, 6, 6", or each set when their weights differ.
+String setsText(List<LoggedSet> sets) {
+  final kg = sets.first.kg;
+  if (sets.any((s) => s.kg != kg)) return sets.map(shortSetText).join(', ');
+  final reps = sets.map((s) => s.reps).join(', ');
+  return kg == 0 ? '$reps reps' : '${kgText(kg)} kg × $reps';
+}
+
 /// "82.5 kg for 8 reps", or "8 reps" without weight.
 String setText(double kg, int reps) =>
     kg == 0 ? count(reps, 'rep') : '${kgText(kg)} kg for ${count(reps, 'rep')}';

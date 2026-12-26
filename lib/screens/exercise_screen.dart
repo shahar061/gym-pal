@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/exercise.dart';
 import '../models/session.dart';
+import '../pro_scope.dart';
 import '../program_scope.dart';
 import '../theme/gym_theme.dart';
 import '../widgets/body_figure.dart';
@@ -12,6 +13,7 @@ import '../widgets/lifter.dart';
 import '../widgets/lifter_motions.dart';
 import '../widgets/plate.dart';
 import '../widgets/progress_chart.dart';
+import 'limit_sheet.dart';
 import 'session_screen.dart';
 
 /// The muscles an exercise trains and how it has moved over time.
@@ -87,6 +89,8 @@ class ExerciseScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final exercise = ProgramScope.of(context).exercise(exerciseId);
     final logs = history.logs;
+    final from = ProScope.of(context).chartsFrom;
+    final chart = from == null ? history : history.since(from);
     return ListView.builder(
       padding: EdgeInsets.only(
         bottom: 24 + MediaQuery.paddingOf(context).bottom,
@@ -115,7 +119,7 @@ class ExerciseScreen extends StatelessWidget {
                       _BestSet(log: history.best),
                       const SizedBox(height: 26),
                       Text(
-                        history.bodyweight
+                        chart.bodyweight
                             ? 'Most reps, workout by workout'
                             : 'Heaviest set in kg, with its reps on the plate',
                         style: text.titleSmall,
@@ -125,9 +129,14 @@ class ExerciseScreen extends StatelessWidget {
                   ),
                 ),
                 ProgressChart(
-                  history: history,
+                  history: chart,
                   onOpen: (log) => SessionScreen.open(context, log.sessionId),
                 ),
+                if (chart.logs.length < logs.length)
+                  TextButton(
+                    onPressed: () => showLimit(context, ProLimit.charts),
+                    child: Text('See all ${logs.length} workouts on the chart'),
+                  ),
                 const SizedBox(height: 14),
               ],
             ),
