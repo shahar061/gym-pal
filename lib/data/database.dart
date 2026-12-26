@@ -12,6 +12,9 @@ class Programs extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
 
+  /// In milliseconds since 1970. The program in use has the latest.
+  IntColumn get usedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -158,7 +161,7 @@ class GymDatabase extends _$GymDatabase {
     : super(executor ?? driftDatabase(name: 'gym_pal'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -177,15 +180,22 @@ class GymDatabase extends _$GymDatabase {
         // Everything from before there were accounts still has to be uploaded.
         await customStatement(
           "INSERT INTO pending_uploads (kind, id) "
-          "SELECT 'program', '$currentProgram' FROM programs LIMIT 1",
-        );
-        await customStatement(
-          "INSERT INTO pending_uploads (kind, id) "
           "SELECT 'exercise', id FROM custom_exercises",
         );
         await customStatement(
           "INSERT INTO pending_uploads (kind, id) "
           "SELECT 'session', id FROM sessions WHERE ended_at IS NOT NULL",
+        );
+      }
+      if (from < 4) {
+        await m.addColumn(programs, programs.usedAt);
+        // The account gets each program under its own id from now on.
+        await customStatement(
+          "DELETE FROM pending_uploads WHERE kind = 'program'",
+        );
+        await customStatement(
+          "INSERT INTO pending_uploads (kind, id) "
+          "SELECT 'program', id FROM programs",
         );
       }
     },
