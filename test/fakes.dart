@@ -60,12 +60,17 @@ class FakeSessionStore implements SessionStore {
   ];
 
   @override
-  Future<Map<String, List<LoggedSet>>> lastSets(Set<String> ids) async => {
-    for (final s in _finished.reversed)
-      for (final e in s.exercises)
-        if (ids.contains(e.exerciseId) && e.logged.isNotEmpty)
-          e.exerciseId: e.logged,
-  };
+  Future<Map<String, List<List<LoggedSet>>>> recentSets(Set<String> ids) async {
+    final found = <String, List<List<LoggedSet>>>{};
+    for (final s in _finished) {
+      for (final e in s.exercises) {
+        if (!ids.contains(e.exerciseId) || e.logged.isEmpty) continue;
+        final times = found[e.exerciseId] ??= [];
+        if (times.length < 2) times.add(e.logged);
+      }
+    }
+    return found;
+  }
 
   @override
   Future<Session?> loadSession(String id) async => sessions[id];

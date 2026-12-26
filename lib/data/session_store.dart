@@ -12,9 +12,11 @@ abstract interface class SessionStore {
   /// Finished workouts, newest first.
   Future<List<SessionSummary>> loadSummaries();
 
-  /// The sets from the last finished workout with each exercise, by exercise
-  /// id. Exercises never logged are left out.
-  Future<Map<String, List<LoggedSet>>> lastSets(Set<String> exerciseIds);
+  /// The sets from the last two finished workouts with each exercise, newest
+  /// first, by exercise id. Exercises never logged are left out.
+  Future<Map<String, List<List<LoggedSet>>>> recentSets(
+    Set<String> exerciseIds,
+  );
 
   Future<Session?> loadSession(String id);
 
@@ -116,11 +118,13 @@ class DatabaseSessionStore implements SessionStore {
   ];
 
   @override
-  Future<Map<String, List<LoggedSet>>> lastSets(Set<String> exerciseIds) async {
-    final found = <String, List<LoggedSet>>{};
+  Future<Map<String, List<List<LoggedSet>>>> recentSets(
+    Set<String> exerciseIds,
+  ) async {
+    final found = <String, List<List<LoggedSet>>>{};
     for (final id in exerciseIds) {
       final e = _db.sessionExercises;
-      final last =
+      final rows =
           await (_db.select(e).join([
                   innerJoin(
                     _db.sessions,
@@ -139,9 +143,18 @@ class DatabaseSessionStore implements SessionStore {
                   OrderingTerm.desc(_db.sessions.startedAt),
                   OrderingTerm(expression: e.position),
                 ])
-                ..limit(1))
-              .getSingleOrNull();
-      if (last != null) found[id] = await _setsOf(last.readTable(e).id);
+                // More than two, as a workout can have an exercise twice.
+                ..limit(6))
+              .get();
+      final bySession = <String, String>{};
+      for (final row in rows) {
+        final exercise = row.readTable(e);
+        bySession.putIfAbsent(exercise.sessionId, () => exercise.id);
+      }
+      if (bySession.isEmpty) continue;
+      found[id] = [
+        for (final rowId in bySession.values.take(2)) await _setsOf(rowId),
+      ];
     }
     return found;
   }

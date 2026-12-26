@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/session_controller.dart';
+import '../models/next_weight.dart';
 import '../models/session.dart';
 import '../program_scope.dart';
 import '../session_scope.dart';
@@ -17,6 +18,7 @@ import '../widgets/lifter_motions.dart';
 import '../widgets/save_failed_banner.dart';
 import 'done_screen.dart';
 import 'exercise_screen.dart';
+import 'next_weight_sheet.dart';
 import 'rest_view.dart';
 import 'set_form.dart';
 
@@ -304,6 +306,8 @@ class _LogViewState extends State<_LogView> {
     final set = _changed ?? sessions.suggestion(_exercise);
     final number = _exercise.logged.length + 1;
     final last = sessions.lastTimeSet(_exercise);
+    // Takes the place of last time's set. Later sets go on from the first one.
+    final next = _exercise.logged.isEmpty ? sessions.next(_exercise) : null;
     final body = TextStyle(
       fontSize: 18,
       fontWeight: FontWeight.w500,
@@ -364,13 +368,24 @@ class _LogViewState extends State<_LogView> {
                                   24,
                                   0,
                                 ),
-                                child: Text(
-                                  last == null
-                                      ? 'No sets from before'
-                                      : 'Last time: '
-                                            '${setText(last.kg, last.reps)}',
-                                  style: body,
-                                ),
+                                child: next != null
+                                    ? Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: _NextPill(
+                                          next: next,
+                                          repeating: sessions.isRepeating(
+                                            _exercise,
+                                          ),
+                                          onTap: () => _explain(next),
+                                        ),
+                                      )
+                                    : Text(
+                                        last == null
+                                            ? 'No sets from before'
+                                            : 'Last time: '
+                                                  '${setText(last.kg, last.reps)}',
+                                        style: body,
+                                      ),
                               ),
                               Padding(
                                 padding: EdgeInsets.only(
@@ -506,6 +521,14 @@ class _LogViewState extends State<_LogView> {
     if (typed != null && mounted) setState(() => _changed = typed);
   }
 
+  Future<void> _explain(NextWeight next) async {
+    final sessions = SessionScope.of(context);
+    final follow = await showNextWeight(context, _exercise, next);
+    if (follow == null || !mounted) return;
+    setState(() => _changed = null);
+    sessions.followNext(_exercise, follow);
+  }
+
   static String _gear(String equipment) => switch (equipment) {
     'Dumbbells' => 'Weight of each dumbbell',
     'Kettlebell' => 'Weight of the kettlebell',
@@ -514,6 +537,56 @@ class _LogViewState extends State<_LogView> {
     'Bodyweight' => 'Added weight, 0 for just your body',
     _ => 'Weight you use, 0 for none',
   };
+}
+
+/// What to do compared to last time. Tap it to see why.
+class _NextPill extends StatelessWidget {
+  const _NextPill({
+    required this.next,
+    required this.repeating,
+    required this.onTap,
+  });
+
+  final NextWeight next;
+
+  /// Last time's weight was chosen instead.
+  final bool repeating;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = '${kgText(next.change)} kg';
+    return FilledButton(
+      style: secondaryButtonStyle().copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.fromLTRB(18, 6, 12, 6),
+        ),
+      ),
+      onPressed: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          Flexible(
+            child: Text(
+              repeating
+                  ? 'Suggested: ${kgText(next.kg)} kg'
+                  : switch (next.step) {
+                      NextStep.more => '$change more than last time',
+                      NextStep.less => '$change less than last time',
+                      NextStep.same when next.kg == 0 =>
+                        'Aim for ${count(next.reps, 'rep')}',
+                      NextStep.same => 'Same weight, aim for ${next.reps}',
+                    },
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
+          const Icon(Icons.expand_more_rounded, size: 22),
+        ],
+      ),
+    );
+  }
 }
 
 /// The exercise's name. Opens the list of exercises.
