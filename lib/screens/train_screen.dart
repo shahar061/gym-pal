@@ -419,6 +419,7 @@ class _LogViewState extends State<_LogView> {
                                       vertical: 8,
                                     ),
                                     child: LifterOnColor(
+                                      key: ValueKey(known.id),
                                       motion: motion,
                                       exercise: known,
                                       color: widget.color,
