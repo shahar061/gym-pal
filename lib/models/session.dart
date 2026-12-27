@@ -224,6 +224,16 @@ class ExerciseHistory {
     (best, log) => log.best.beats(best.best) ? log : best,
   );
 
+  /// Only the logs since [from], but always the newest one.
+  ExerciseHistory since(DateTime from) => ExerciseHistory(
+    exerciseId: exerciseId,
+    name: name,
+    logs: [
+      logs.first,
+      ...logs.skip(1).where((log) => !log.start.isBefore(from)),
+    ],
+  );
+
   /// Without any weight, only reps can go up.
   bool get bodyweight => logs.every((log) => log.best.kg == 0);
 }

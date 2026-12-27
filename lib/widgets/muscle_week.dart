@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../models/exercise.dart';
 import '../models/session.dart';
 import '../models/training.dart';
+import '../pro_scope.dart';
 import '../program_scope.dart';
+import '../screens/limit_sheet.dart';
 import '../theme/gym_theme.dart';
 import 'body_figure.dart';
 import 'counts.dart';
@@ -90,6 +92,14 @@ class _MuscleWeekState extends State<MuscleWeek> {
       _chosen = to == thisWeek ? null : to;
     });
 
+    Future<void> moveBack() async {
+      final from = ProScope.of(context).chartsFrom;
+      if (from != null && !week.isAfter(from)) {
+        if (!await showLimit(context, ProLimit.charts) || !mounted) return;
+      }
+      move(-7);
+    }
+
     final done = count(sessions.length, 'workout');
     return HistoryLoader(
       load: (sessions) => sessions.exercises(),
@@ -123,7 +133,7 @@ class _MuscleWeekState extends State<MuscleWeek> {
                 if (hasOlder || !current)
                   PeriodArrows(
                     period: 'Week',
-                    onBefore: hasOlder ? () => move(-7) : null,
+                    onBefore: hasOlder ? moveBack : null,
                     onAfter: current ? null : () => move(7),
                   ),
               ],

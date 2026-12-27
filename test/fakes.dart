@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:gym_pal/data/cloud.dart';
+import 'package:gym_pal/data/pro_store.dart';
 import 'package:gym_pal/data/program_store.dart';
 import 'package:gym_pal/data/rest_alert.dart';
 import 'package:gym_pal/data/session_store.dart';
@@ -132,6 +133,53 @@ class FakeRestAlert implements RestAlert {
 
   @override
   Future<void> cancel() async => at = next = null;
+}
+
+/// Sells Pro without money.
+class FakeProStore implements ProStore {
+  FakeProStore({bool on = false}) {
+    _pro.add(on);
+  }
+
+  final _pro = StreamController<bool>();
+  String? accountId;
+  bool online = true;
+
+  /// Someone else's phone paid for it before.
+  bool boughtBefore = false;
+
+  void set({required bool on}) => _pro.add(on);
+
+  @override
+  bool get available => true;
+
+  @override
+  Stream<bool> get pro => _pro.stream;
+
+  @override
+  Future<void> useAccount(String? id) async => accountId = id;
+
+  @override
+  Future<List<ProOffer>> offers() async {
+    if (!online) throw const ProException('Google Play didn’t answer.');
+    return const [
+      ProOffer(plan: ProPlan.forever, price: r'$49.99'),
+      ProOffer(plan: ProPlan.monthly, price: r'$2.99'),
+      ProOffer(plan: ProPlan.yearly, price: r'$19.99', freeDays: 14),
+    ];
+  }
+
+  @override
+  Future<bool> buy(ProOffer offer) async {
+    set(on: true);
+    return true;
+  }
+
+  @override
+  Future<bool> restore() async {
+    if (boughtBefore) set(on: true);
+    return boughtBefore;
+  }
 }
 
 /// Accounts that several phones can sign in to. Data goes through JSON, as on

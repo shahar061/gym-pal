@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/program.dart';
+import '../pro_scope.dart';
 import '../program_scope.dart';
 import '../session_scope.dart';
 import '../theme/gym_theme.dart';
@@ -8,11 +9,18 @@ import '../widgets/counts.dart';
 import '../widgets/dates.dart';
 import '../widgets/form_sheet.dart';
 import '../widgets/plate.dart';
+import 'limit_sheet.dart';
 
 /// Lists the programs, to switch to one or make another.
 Future<void> showPrograms(BuildContext context) async {
   final create = await showFormSheet<bool>(context, const _Programs());
-  if (create != true || !context.mounted) return;
+  if (create == null || !context.mounted) return;
+  if (ProScope.of(context).limited) {
+    final pro = await showLimit(context, ProLimit.programs);
+    if (!pro || !context.mounted) return;
+    // Pro opened the program that was tapped. The list has it now.
+    if (!create) return showPrograms(context);
+  }
   final controller = ProgramScope.of(context);
   await showFormSheet<void>(
     context,
@@ -44,6 +52,7 @@ class _Programs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = ProgramScope.of(context);
+    final limited = ProScope.of(context).limited;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -54,7 +63,12 @@ class _Programs extends StatelessWidget {
           _ProgramTile(
             program: p,
             inUse: p.id == controller.program?.id,
+            locked: limited && p.id != controller.program?.id,
             onTap: () {
+              // They are kept, but only one is free to use.
+              if (limited && p.id != controller.program?.id) {
+                return Navigator.pop(context, false);
+              }
               controller.useProgram(p.id);
               Navigator.pop(context);
             },
@@ -76,11 +90,13 @@ class _ProgramTile extends StatelessWidget {
   const _ProgramTile({
     required this.program,
     required this.inUse,
+    required this.locked,
     required this.onTap,
   });
 
   final Program program;
   final bool inUse;
+  final bool locked;
   final VoidCallback onTap;
 
   static const _plate = 34.0;
@@ -146,6 +162,12 @@ class _ProgramTile extends StatelessWidget {
                   ),
                   if (inUse)
                     const Icon(Icons.check_rounded, color: GymColors.ink),
+                  if (locked)
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      color: GymColors.ink,
+                      semanticLabel: 'Part of Pro',
+                    ),
                 ],
               ),
             ),

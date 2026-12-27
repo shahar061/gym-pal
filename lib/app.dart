@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'account_scope.dart';
 import 'data/account_controller.dart';
+import 'data/pro_controller.dart';
 import 'data/program_controller.dart';
 import 'data/session_controller.dart';
 import 'models/program.dart';
+import 'pro_scope.dart';
 import 'program_scope.dart';
 import 'screens/account_sheet.dart';
 import 'screens/history_screen.dart';
@@ -23,6 +25,7 @@ typedef GymData = ({
   ProgramController program,
   SessionController sessions,
   AccountController account,
+  ProController pro,
 });
 
 class GymPalApp extends StatefulWidget {
@@ -55,7 +58,10 @@ class _GymPalAppState extends State<GymPalApp> {
               controller: data.sessions,
               child: AccountScope(
                 controller: data.account,
-                child: _app(const _Home()),
+                child: ProScope(
+                  controller: data.pro,
+                  child: _app(const _Home()),
+                ),
               ),
             ),
           );
