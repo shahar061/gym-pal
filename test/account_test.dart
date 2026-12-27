@@ -100,10 +100,10 @@ void main() {
     final here = a.sessions.history.single;
     expect((there.id, there.length), (here.id, here.length));
     // Its numbers are there too, down to the set.
-    final sets = await DatabaseSessionStore(
-      b.db,
-    ).lastSets({b.program.program!.workouts.first.exercises.first.exercise.id});
-    expect((sets.values.single.single.kg, sets.length), (82.5, 1));
+    final sets = await DatabaseSessionStore(b.db).recentSets({
+      b.program.program!.workouts.first.exercises.first.exercise.id,
+    });
+    expect((sets.values.single.single.single.kg, sets.length), (82.5, 1));
   });
 
   test('changes go both ways', () async {

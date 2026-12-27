@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/next_weight.dart';
 import '../models/program.dart';
 import '../models/session.dart';
 import '../widgets/counts.dart';
@@ -18,7 +19,7 @@ class SessionController extends ChangeNotifier {
     this._alert,
     this._active,
     this._history,
-    this._lastTime,
+    this._recent,
   );
 
   static Future<SessionController> load(
@@ -31,7 +32,7 @@ class SessionController extends ChangeNotifier {
       alert,
       active,
       await store.loadSummaries(),
-      active == null ? const {} : await store.lastSets(_exerciseIds(active)),
+      active == null ? const {} : await store.recentSets(_exerciseIds(active)),
     );
   }
 
@@ -45,7 +46,7 @@ class SessionController extends ChangeNotifier {
   final RestAlert _alert;
   Session? _active;
   List<SessionSummary> _history;
-  Map<String, List<LoggedSet>> _lastTime;
+  Map<String, List<List<LoggedSet>>> _recent;
   String? _chosenWorkoutId;
   bool _starting = false;
 
@@ -105,10 +106,10 @@ class SessionController extends ChangeNotifier {
       ],
     );
     try {
-      _lastTime = await _store.lastSets(_exerciseIds(session));
+      _recent = await _store.recentSets(_exerciseIds(session));
     } catch (error, stack) {
       // Last time's numbers are a help, not a reason to stop a workout.
-      _lastTime = const {};
+      _recent = const {};
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack, library: 'gym_pal'),
       );
@@ -122,7 +123,22 @@ class SessionController extends ChangeNotifier {
 
   /// The sets of the last finished workout with this exercise.
   List<LoggedSet> lastTime(SessionExercise e) =>
-      _lastTime[e.exerciseId] ?? const [];
+      _recent[e.exerciseId]?.firstOrNull ?? const [];
+
+  /// What to lift this time, or null when there is nothing to go on.
+  NextWeight? next(SessionExercise e) =>
+      NextWeight.after(e, _recent[e.exerciseId] ?? const []);
+
+  /// Exercises of this workout that repeat last time's weight instead.
+  final _repeating = <String>{};
+
+  bool isRepeating(SessionExercise e) => _repeating.contains(e.id);
+
+  /// Follows [next] or repeats last time's weight.
+  void followNext(SessionExercise e, bool follow) {
+    follow ? _repeating.remove(e.id) : _repeating.add(e.id);
+    notifyListeners();
+  }
 
   /// Last time's set at the same place, or its last one if there were fewer.
   LoggedSet? lastTimeSet(SessionExercise e) {
@@ -133,6 +149,9 @@ class SessionController extends ChangeNotifier {
 
   /// What the log screen starts at for the next set.
   ({double kg, int reps}) suggestion(SessionExercise e) {
+    if (e.logged.isEmpty && !isRepeating(e)) {
+      if (next(e) case final next?) return (kg: next.kg, reps: next.reps);
+    }
     final from = e.logged.lastOrNull ?? lastTimeSet(e);
     if (from != null) return (kg: from.kg, reps: from.reps);
     return (kg: e.usesBarbell ? barKg : 0, reps: e.maxReps);
@@ -285,7 +304,7 @@ class SessionController extends ChangeNotifier {
       currentId: () => null,
       rest: () => null,
     );
-    final result = FinishedWorkout(finished, _lastTime);
+    final result = FinishedWorkout(finished, _recent);
     _history = [finished.summary, ..._history];
     _chosenWorkoutId = null;
     _active = null;
@@ -349,9 +368,9 @@ class SessionController extends ChangeNotifier {
     final session = _active;
     if (session == null) return;
     await _saver.idle;
-    final sets = await _store.lastSets(_exerciseIds(session));
+    final sets = await _store.recentSets(_exerciseIds(session));
     if (_active?.id != session.id) return;
-    _lastTime = sets;
+    _recent = sets;
     notifyListeners();
   }
 
@@ -423,15 +442,21 @@ class SessionController extends ChangeNotifier {
 
 /// A finished workout next to what was lifted the time before.
 class FinishedWorkout {
-  const FinishedWorkout(this.session, this._lastTime);
+  const FinishedWorkout(this.session, this._recent);
 
   final Session session;
-  final Map<String, List<LoggedSet>> _lastTime;
+  final Map<String, List<List<LoggedSet>>> _recent;
+
+  /// What to lift the next time.
+  NextWeight? next(SessionExercise e) =>
+      NextWeight.after(e, [e.logged, ...?_recent[e.exerciseId]]);
 
   /// "2.5 kg more than last time", or null when it wasn't more.
   String? progress(SessionExercise e) {
     final now = LoggedSet.best(e.logged);
-    final before = LoggedSet.best(_lastTime[e.exerciseId] ?? const []);
+    final before = LoggedSet.best(
+      _recent[e.exerciseId]?.firstOrNull ?? const [],
+    );
     if (now == null || before == null || !now.beats(before)) return null;
     return now.kg > before.kg
         ? '${kgText(now.kg - before.kg)} kg more than last time'

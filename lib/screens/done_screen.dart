@@ -11,6 +11,7 @@ import '../program_scope.dart';
 import '../theme/gym_theme.dart';
 import '../widgets/counts.dart';
 import '../widgets/body_figure.dart';
+import 'next_time_screen.dart';
 
 /// The muscles you just trained and your best set of each exercise.
 class DoneScreen extends StatelessWidget {
@@ -79,9 +80,25 @@ class DoneScreen extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Done'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    if (session.loggedCount > 0)
+                      FilledButton(
+                        style: secondaryButtonStyle(),
+                        onPressed: () => Navigator.of(context).pushReplacement(
+                          MaterialPageRoute<void>(
+                            builder: (_) => NextTimeScreen(finished: finished),
+                          ),
+                        ),
+                        child: const Text('See next time'),
+                      ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Done'),
+                    ),
+                  ],
                 ),
               ),
             ],
