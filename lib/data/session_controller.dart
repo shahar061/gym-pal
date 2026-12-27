@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../models/next_weight.dart';
 import '../models/program.dart';
 import '../models/session.dart';
+import '../models/warm_up.dart';
 import '../widgets/counts.dart';
 import 'rest_alert.dart';
 import 'saver.dart';
@@ -137,6 +138,35 @@ class SessionController extends ChangeNotifier {
   /// Follows [next] or repeats last time's weight.
   void followNext(SessionExercise e, bool follow) {
     follow ? _repeating.remove(e.id) : _repeating.add(e.id);
+    notifyListeners();
+  }
+
+  /// How many warm-up sets are done, by exercise of this workout. Not saved:
+  /// they don't count, and after a restart they can be skipped.
+  final _warmedUp = <String, int>{};
+
+  /// The warm-up sets before the first set of [e] and how many are done. Null
+  /// when there are none, or none left.
+  ({List<WarmUpSet> sets, int done})? warmUp(SessionExercise e) {
+    if (!e.usesBarbell || e.logged.isNotEmpty) return null;
+    final sets = warmUpFor(suggestion(e).kg);
+    final done = _warmedUp[e.id] ?? 0;
+    return done < sets.length ? (sets: sets, done: done) : null;
+  }
+
+  void warmUpSetDone(SessionExercise e) {
+    final warmUp = this.warmUp(e);
+    if (warmUp == null) return;
+    final done = warmUp.done + 1;
+    if (done == warmUp.sets.length) return skipWarmUp(e);
+    _warmedUp[e.id] = done;
+    notifyListeners();
+  }
+
+  /// Goes on to the first real set. The warm-up stays over, also when another
+  /// weight is chosen.
+  void skipWarmUp(SessionExercise e) {
+    _warmedUp[e.id] = LoggedSet.maxReps;
     notifyListeners();
   }
 
@@ -274,6 +304,10 @@ class SessionController extends ChangeNotifier {
 
   /// "Bench press, 82.5 kg for 8 reps"
   String nextSetText(SessionExercise e) {
+    if (warmUp(e) case final warmUp?) {
+      final set = warmUp.sets[warmUp.done];
+      return '${e.name}, warm up with ${setText(set.kg, set.reps)}';
+    }
     final set = suggestion(e);
     return '${e.name}, ${setText(set.kg, set.reps)}';
   }

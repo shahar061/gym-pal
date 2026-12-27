@@ -12,6 +12,7 @@ class Barbell extends StatelessWidget {
     required this.kg,
     required this.color,
     this.height = 112,
+    this.showNote = true,
   });
 
   final double kg;
@@ -19,8 +20,11 @@ class Barbell extends StatelessWidget {
   /// The color this is drawn on.
   final PlateColor color;
 
-  /// Everything shrinks to fit when this is lower.
+  /// How tall the biggest plate is. The others keep their proportions.
   final double height;
+
+  /// Says below the bar how to load it. Screen readers always hear it.
+  final bool showNote;
 
   /// Width and height of each plate.
   static final _sizes = {
@@ -32,6 +36,8 @@ class Barbell extends StatelessWidget {
     2.5: const Size(34, 50),
     1.25: const Size(42, 40),
   };
+
+  double get _scale => height / 112;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +84,7 @@ class Barbell extends StatelessWidget {
                         // The collar that keeps the plates on.
                         Container(
                           width: 14,
-                          height: 40,
+                          height: 40 * _scale,
                           decoration: BoxDecoration(
                             color: GymColors.ink,
                             borderRadius: BorderRadius.circular(5),
@@ -91,14 +97,15 @@ class Barbell extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            note,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-              color: color.onFill,
+          if (showNote)
+            Text(
+              note,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: color.onFill,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -106,7 +113,7 @@ class Barbell extends StatelessWidget {
 
   Widget _plate(double kg) => Container(
     width: _sizes[kg]!.width,
-    height: _sizes[kg]!.height,
+    height: _sizes[kg]!.height * _scale,
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: GymColors.white,
