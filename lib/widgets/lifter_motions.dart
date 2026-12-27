@@ -4,6 +4,8 @@ import 'motions/back.dart';
 import 'motions/chest.dart';
 import 'motions/core.dart';
 import 'motions/legs.dart';
+import 'motions/legs_jumps.dart';
+import 'motions/legs_lifts.dart';
 import 'motions/shoulders.dart';
 
 /// The exercises that have an animation, by id.
@@ -19,6 +21,8 @@ final _posed = {
   ...armsMotions,
   ...legsMotions,
   ...coreMotions,
+  ...legsLiftsMotions,
+  ...legsJumpsMotions,
 };
 
 /// Exercises that look the same as another one, by that one's id.
@@ -53,4 +57,17 @@ const _same = {
   'Cable_Rope_Overhead_Triceps_Extension':
       'Triceps_Overhead_Extension_with_Rope',
   'Cable_Wrist_Curl': 'Seated_Two-Arm_Palms-Up_Low-Pulley_Wrist_Curl',
+  'Olympic_Squat': 'Barbell_Full_Squat',
+  'Speed_Squats': 'Barbell_Squat',
+  'Speed_Box_Squat': 'Box_Squat',
+  'Front_Barbell_Squat': 'Front_Squat_Clean_Grip',
+  'Lying_Machine_Squat': 'Hack_Squat',
+  'Narrow_Stance_Hack_Squats': 'Hack_Squat',
+  'Clean_Deadlift': 'Barbell_Deadlift',
+  'One-Arm_Kettlebell_Clean': 'Kettlebell_Dead_Clean',
+  'Double_Kettlebell_Alternating_Hang_Clean': 'Alternating_Hang_Clean',
+  'Side_Hop-Sprint': 'Lateral_Cone_Hops',
+  'Box_Jump_Multiple_Response': 'Front_Box_Jump',
+  'Seated_Leg_Tucks': 'Seated_Flat_Bench_Leg_Pull-In',
+  'Rope_Crunch': 'Cable_Crunch',
 };

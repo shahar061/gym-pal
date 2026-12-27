@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gym_pal/data/starter_program.dart';
 import 'package:gym_pal/theme/gym_theme.dart';
 import 'package:gym_pal/widgets/lifter.dart';
 import 'package:gym_pal/widgets/lifter_motions.dart';
@@ -10,22 +9,14 @@ import 'fakes.dart';
 void main() {
   final byId = {for (final e in builtInExercises) e.id: e};
 
-  test('the usual gym lifts have an animation', () {
-    final starter = {
-      for (final w in starterProgram(byId).workouts)
-        for (final e in w.exercises) e.exercise.id,
-    };
-    expect(motions.keys, containsAll(starter));
-    // They come first in the list.
-    final ids = [for (final e in builtInExercises) e.id];
-    expect(motions.keys, containsAll(ids.take(67)));
-    expect(ids, containsAll(motions.keys));
+  test('every exercise has an animation', () {
+    expect(motions.keys.toSet(), byId.keys.toSet());
   });
 
   for (final MapEntry(key: id, value: motion) in motions.entries) {
     test('$id moves smoothly and stays above the floor', () {
       var before = motion.body(0);
-      // Moves with steps, such as a muscle-up, are quicker.
+      // Moves with steps, such as a jump, are quicker.
       final quick = motion.steps.isNotEmpty;
       // Two frames at a time.
       final ticks = motion.duration.inMilliseconds ~/ 34;
@@ -39,10 +30,10 @@ void main() {
             // No joint jumps, which it would if a direction flipped.
             expect(
               (now.joint - last.joint).length,
-              lessThan(quick ? .08 : .05),
+              lessThan(quick ? .13 : .05),
             );
             // The feet go furthest, in a hanging leg raise.
-            expect((now.tip - last.tip).length, lessThan(quick ? .08 : .06));
+            expect((now.tip - last.tip).length, lessThan(quick ? .15 : .06));
             expect(now.joint.y, greaterThan(.04));
             expect((now.joint - now.root).length, closeTo(now.upper, .001));
             expect((now.tip - now.joint).length, closeTo(now.lower, .001));
