@@ -43,7 +43,9 @@ class SyncStore {
     kind: p.kind,
     id: p.id,
     data: switch (p.kind) {
-      RecordKind.program => switch (await _programs.loadProgram(const {})) {
+      RecordKind.program => switch ((await _programs.loadPrograms(const {}))
+          .where((program) => program.id == p.id)
+          .firstOrNull) {
         null => null,
         final program => programToJson(program),
       },
@@ -70,14 +72,16 @@ class SyncStore {
           ))
           .go();
 
-  /// Lets the program on this phone replace the account's.
-  Future<void> keepProgram() =>
-      _db.markPending(RecordKind.program, currentProgram);
-
-  /// Lets the account's program replace the one on this phone.
-  Future<void> giveUpProgram() => (_db.delete(
-    _db.pendingUploads,
-  )..where((t) => t.kind.equalsValue(RecordKind.program))).go();
+  /// The id on this phone of what [record] is about.
+  static String localId(CloudRecord record) => switch (record) {
+    CloudRecord(
+      kind: RecordKind.program,
+      id: onlyProgram,
+      data: {'id': final String id},
+    ) =>
+      id,
+    _ => record.id,
+  };
 
   /// Saves what came from [owner]'s account. What still has to be uploaded
   /// from this phone is newer, so it stays. Returns whether anything changed.
@@ -86,7 +90,7 @@ class SyncStore {
         final mine = {for (final p in await pending()) (p.kind, p.id)};
         var changed = false;
         for (final record in records) {
-          if (mine.contains((record.kind, record.id))) continue;
+          if (mine.contains((record.kind, localId(record)))) continue;
           try {
             await _write(record);
             changed = true;
@@ -110,9 +114,9 @@ class SyncStore {
     final data = record.data;
     switch (record.kind) {
       case RecordKind.program:
-        await _programs.writeProgram(
-          data == null ? null : programFromJson(data),
-        );
+        data == null
+            ? await _programs.eraseProgram(record.id)
+            : await _programs.writeProgram(programFromJson(data));
       case RecordKind.exercise:
         // Never deleted, only archived.
         if (data == null) return;

@@ -25,6 +25,7 @@ Exercise exerciseFromJson(String id, Map<String, dynamic> json) => Exercise(
 Map<String, dynamic> programToJson(Program p) => {
   'id': p.id,
   'name': p.name,
+  if (p.usedAt case final usedAt?) 'usedAt': _time(usedAt),
   'workouts': [
     for (final w in p.workouts)
       {
@@ -50,6 +51,7 @@ Map<String, dynamic> programToJson(Program p) => {
 Program programFromJson(Map<String, dynamic> json) => Program(
   id: json['id'] as String,
   name: json['name'] as String,
+  usedAt: json['usedAt'] == null ? null : _parse(json['usedAt']),
   workouts: [
     for (final w in _list(json['workouts']))
       Workout(

@@ -292,13 +292,14 @@ void main() {
         "VALUES ('w', 'p', 'Push', 'red', 0)",
       );
     final upgraded = GymDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(upgraded, 3);
-    final saved = await DatabaseProgramStore(upgraded).loadProgram({});
-    expect(saved!.name, 'My split');
+    await verifier.migrateAndValidate(upgraded, 4);
+    final saved = (await DatabaseProgramStore(upgraded).loadPrograms({}))
+        .single;
+    expect(saved.name, 'My split');
     expect(saved.workouts.single.name, 'Push');
     // It still has to go to an account.
     final pending = await SyncStore(upgraded).pending();
-    expect(pending.single.kind, RecordKind.program);
+    expect((pending.single.kind, pending.single.id), (RecordKind.program, 'p'));
     await upgraded.close();
   });
 }

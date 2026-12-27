@@ -206,7 +206,7 @@ class _Backup extends StatelessWidget {
   }
 }
 
-/// Asks which of two programs to keep. It can't be closed without choosing.
+/// Asks which of two programs to use. It can't be closed without choosing.
 Future<void> showProgramChoice(BuildContext context, ProgramChoice choice) =>
     showDialog<void>(
       context: context,
@@ -218,7 +218,7 @@ Future<void> showProgramChoice(BuildContext context, ProgramChoice choice) =>
           content: SingleChildScrollView(
             child: Text(
               'This phone and your account each have a program. Choose the one '
-              'to keep. Your logged workouts all stay.',
+              'to use now. You keep both, and all your logged workouts.',
               style: Theme.of(context).textTheme.bodyLarge,
             ),
           ),

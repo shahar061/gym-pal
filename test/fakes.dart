@@ -12,7 +12,7 @@ import 'package:gym_pal/models/session.dart';
 
 /// Keeps what is saved in memory, and can be told to fail.
 class FakeStore implements ProgramStore {
-  Program? program;
+  final programs = <String, Program>{};
   final exercises = <String, Exercise>{};
   bool failing = false;
   int programSaves = 0;
@@ -21,15 +21,19 @@ class FakeStore implements ProgramStore {
   Future<List<Exercise>> loadCustomExercises() async => [...exercises.values];
 
   @override
-  Future<Program?> loadProgram(Map<String, Exercise> exercises) async =>
-      program;
+  Future<List<Program>> loadPrograms(Map<String, Exercise> exercises) async => [
+    ...programs.values,
+  ];
 
   @override
-  Future<void> saveProgram(Program? program) async {
+  Future<void> saveProgram(Program program) async {
     if (failing) throw const FileSystemException('No space left');
     programSaves++;
-    this.program = program;
+    programs[program.id] = program;
   }
+
+  @override
+  Future<void> deleteProgram(String id) async => programs.remove(id);
 
   @override
   Future<void> saveCustomExercise(Exercise exercise) async {

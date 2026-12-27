@@ -32,6 +32,7 @@ class NameForm extends StatefulWidget {
     this.initialName = '',
     this.hint,
     this.children = const [],
+    this.secondary,
     this.destructive,
   });
 
@@ -46,7 +47,10 @@ class NameForm extends StatefulWidget {
   /// More fields, between the name and the button.
   final List<Widget> children;
 
-  /// A button below the main one that removes what is being edited.
+  /// Another way to go on, right below the main button.
+  final Widget? secondary;
+
+  /// A button below the others that removes what is being edited.
   final Widget? destructive;
 
   static const maxLength = 40;
@@ -96,6 +100,10 @@ class _NameFormState extends State<NameForm> {
             child: Text(widget.submitLabel),
           ),
         ),
+        if (widget.secondary case final button?) ...[
+          const SizedBox(height: 8),
+          button,
+        ],
         if (widget.destructive case final button?) ...[
           const SizedBox(height: 8),
           button,

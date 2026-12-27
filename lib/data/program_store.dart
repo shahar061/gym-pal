@@ -5,15 +5,17 @@ import '../models/program.dart';
 import 'cloud.dart';
 import 'database.dart';
 
-/// Where the program and the user's own exercises are kept.
+/// Where the programs and the user's own exercises are kept.
 abstract interface class ProgramStore {
   Future<List<Exercise>> loadCustomExercises();
 
-  /// The saved program, with exercises looked up in [exercises] by id.
-  Future<Program?> loadProgram(Map<String, Exercise> exercises);
+  /// The saved programs, the last used first, with exercises looked up in
+  /// [exercises] by id.
+  Future<List<Program>> loadPrograms(Map<String, Exercise> exercises);
 
-  /// Replaces the saved program. Null deletes it.
-  Future<void> saveProgram(Program? program);
+  Future<void> saveProgram(Program program);
+
+  Future<void> deleteProgram(String id);
 
   Future<void> saveCustomExercise(Exercise exercise);
 }
@@ -39,45 +41,50 @@ class DatabaseProgramStore implements ProgramStore {
   ];
 
   @override
-  Future<Program?> loadProgram(Map<String, Exercise> exercises) async {
-    final program = await (_db.select(
+  Future<List<Program>> loadPrograms(Map<String, Exercise> exercises) async {
+    final programs = await (_db.select(
       _db.programs,
-    )..limit(1)).getSingleOrNull();
-    if (program == null) return null;
-    final workouts =
-        await (_db.select(_db.workouts)
-              ..where((t) => t.programId.equals(program.id))
-              ..orderBy([(t) => OrderingTerm(expression: t.position)]))
-            .get();
+    )..orderBy([(t) => OrderingTerm.desc(t.usedAt)])).get();
+    final workouts = await (_db.select(
+      _db.workouts,
+    )..orderBy([(t) => OrderingTerm(expression: t.position)])).get();
     final planned = await (_db.select(
       _db.plannedExercises,
     )..orderBy([(t) => OrderingTerm(expression: t.position)])).get();
-    return Program(
-      id: program.id,
-      name: program.name,
-      workouts: [
-        for (final w in workouts)
-          Workout(
-            id: w.id,
-            name: w.name,
-            color: w.color,
-            exercises: [
-              for (final p in planned)
-                if (p.workoutId == w.id)
-                  PlannedExercise(
-                    id: p.id,
-                    exercise:
-                        exercises[p.exerciseId] ??
-                        _missingExercise(p.exerciseId),
-                    sets: p.sets,
-                    minReps: p.minReps,
-                    maxReps: p.maxReps,
-                    rest: Duration(seconds: p.restSeconds),
-                  ),
-            ],
-          ),
-      ],
-    );
+    return [
+      for (final program in programs)
+        Program(
+          id: program.id,
+          name: program.name,
+          usedAt: switch (program.usedAt) {
+            null => null,
+            final ms => DateTime.fromMillisecondsSinceEpoch(ms),
+          },
+          workouts: [
+            for (final w in workouts)
+              if (w.programId == program.id)
+                Workout(
+                  id: w.id,
+                  name: w.name,
+                  color: w.color,
+                  exercises: [
+                    for (final p in planned)
+                      if (p.workoutId == w.id)
+                        PlannedExercise(
+                          id: p.id,
+                          exercise:
+                              exercises[p.exerciseId] ??
+                              _missingExercise(p.exerciseId),
+                          sets: p.sets,
+                          minReps: p.minReps,
+                          maxReps: p.maxReps,
+                          rest: Duration(seconds: p.restSeconds),
+                        ),
+                  ],
+                ),
+          ],
+        ),
+    ];
   }
 
   /// Keeps the slot in the workout if an update ever drops an exercise.
@@ -90,20 +97,41 @@ class DatabaseProgramStore implements ProgramStore {
   );
 
   @override
-  Future<void> saveProgram(Program? program) => _db.transaction(() async {
+  Future<void> saveProgram(Program program) => _db.transaction(() async {
     await writeProgram(program);
-    await _db.markPending(RecordKind.program, currentProgram);
+    await _db.markPending(RecordKind.program, program.id);
   });
 
+  @override
+  Future<void> deleteProgram(String id) => _db.transaction(() async {
+    await eraseProgram(id);
+    await _db.markPending(RecordKind.program, id);
+  });
+
+  /// Deletes without telling the account.
+  Future<void> eraseProgram(String id) =>
+      (_db.delete(_db.programs)..where((t) => t.id.equals(id))).go();
+
   /// Saves without asking for an upload.
-  Future<void> writeProgram(Program? program) => _db.transaction(() async {
+  Future<void> writeProgram(Program program) => _db.transaction(() async {
     // A program is a few dozen rows, so rewriting it all is cheap, and one
     // transaction means a crash can't leave half of it behind.
-    await _db.delete(_db.programs).go();
-    if (program == null) return;
+    final before = await (_db.select(
+      _db.programs,
+    )..where((t) => t.id.equals(program.id))).getSingleOrNull();
+    await eraseProgram(program.id);
     await _db
         .into(_db.programs)
-        .insert(ProgramsCompanion.insert(id: program.id, name: program.name));
+        .insert(
+          ProgramsCompanion.insert(
+            id: program.id,
+            name: program.name,
+            // Older versions of the app upload programs without it.
+            usedAt: Value(
+              program.usedAt?.millisecondsSinceEpoch ?? before?.usedAt,
+            ),
+          ),
+        );
     await _db.batch((batch) {
       batch.insertAll(_db.workouts, [
         for (final (i, w) in program.workouts.indexed)

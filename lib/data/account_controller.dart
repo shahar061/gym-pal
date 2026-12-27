@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -165,7 +164,7 @@ class AccountController extends ChangeNotifier {
   /// True when the account has everything on this phone.
   bool get backedUp => _allUploaded && !_syncFailed;
 
-  /// Set while the user has to choose between two programs.
+  /// Set while the user has to choose which program to use.
   ProgramChoice? get choice => _choice;
 
   void _saved() {
@@ -216,32 +215,44 @@ class AccountController extends ChangeNotifier {
     final since = await _store.syncedTo();
     final records = await _cloud.changedSince(since);
     await Future.wait([_program.saved, _sessions.saved]);
-    if (await _store.owner() == null) await _settleProgram(records);
+    final chosen = await _store.owner() == null
+        ? await _chooseProgram(records)
+        : null;
     if (_leaving || account?.id != owner) return;
     if (await _store.apply(owner, records)) {
       await Future.wait([_program.reload(), _sessions.reload()]);
     }
+    if (chosen != null) {
+      _program.useProgram(chosen);
+      await _program.saved;
+    }
   }
 
-  /// On the first sync both the phone and the account can have a program.
-  Future<void> _settleProgram(List<CloudRecord> records) async {
-    final data = records
-        .where((r) => r.kind == RecordKind.program)
-        .lastOrNull
-        ?.data;
-    if (data == null) return;
+  /// On the first sync both the phone and the account can have a program in
+  /// use. Returns the id of the one the user picks.
+  Future<String?> _chooseProgram(List<CloudRecord> records) async {
     final here = _program.program;
-    if (here != null) {
-      if (jsonEncode(programToJson(here)) == jsonEncode(data)) return;
-      final choice = _choice = ProgramChoice._(here, programFromJson(data));
-      notifyListeners();
-      final keepHere = await choice._keepHere.future;
-      _choice = null;
-      if (!_disposed) notifyListeners();
-      if (keepHere) return _store.keepProgram();
+    final there = <String, Program>{};
+    for (final r in records) {
+      if (r.kind != RecordKind.program) continue;
+      final id = SyncStore.localId(r);
+      r.data == null ? there.remove(id) : there[id] = programFromJson(r.data!);
     }
-    await _store.giveUpProgram();
+    if (here == null || there.isEmpty || there.containsKey(here.id)) {
+      return null;
+    }
+    final inAccount = there.values.reduce(
+      (a, b) => (b.usedAt ?? _never).isAfter(a.usedAt ?? _never) ? b : a,
+    );
+    final choice = _choice = ProgramChoice._(here, inAccount);
+    notifyListeners();
+    final useHere = await choice._useHere.future;
+    _choice = null;
+    if (!_disposed) notifyListeners();
+    return useHere ? here.id : inAccount.id;
   }
+
+  static final _never = DateTime(0);
 
   Future<void> _upload() async {
     while (account != null && !_leaving) {
@@ -263,15 +274,15 @@ class AccountController extends ChangeNotifier {
   }
 }
 
-/// Two programs, of which one stays.
+/// Two programs, of which one will be in use. Both stay.
 class ProgramChoice {
   ProgramChoice._(this.here, this.inAccount);
 
   final Program here;
   final Program inAccount;
-  final _keepHere = Completer<bool>();
+  final _useHere = Completer<bool>();
 
   void choose({required bool here}) {
-    if (!_keepHere.isCompleted) _keepHere.complete(here);
+    if (!_useHere.isCompleted) _useHere.complete(here);
   }
 }

@@ -5,7 +5,7 @@ A Flutter app for Android and iOS: build a program out of workouts, then log eve
 - [Designs](https://claude.ai/artifact/BVmPNM9ChqwBRtURbBAZMj)
 - [Build plan](https://claude.ai/artifact/RwLqJXGadtBX2sBSuJwvFV)
 
-Phases 1 to 4 of 6 are built: the look and main tabs, the program builder, workout logging with a rest timer, and accounts with backup. Everything is saved on the phone first and works without a signal or an account.
+Phases 1 to 4 of 6 are built: the look and main tabs, a builder for one or more programs, workout logging with a rest timer, and accounts with backup. Everything is saved on the phone first and works without a signal or an account.
 
 ## Run it
 

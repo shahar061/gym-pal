@@ -27,8 +27,17 @@ class $ProgramsTable extends Programs
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _usedAtMeta = const VerificationMeta('usedAt');
   @override
-  List<GeneratedColumn> get $columns => [id, name];
+  late final GeneratedColumn<int> usedAt = GeneratedColumn<int>(
+    'used_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, usedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -54,6 +63,12 @@ class $ProgramsTable extends Programs
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
+    if (data.containsKey('used_at')) {
+      context.handle(
+        _usedAtMeta,
+        usedAt.isAcceptableOrUnknown(data['used_at']!, _usedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -71,6 +86,10 @@ class $ProgramsTable extends Programs
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      usedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}used_at'],
+      ),
     );
   }
 
@@ -83,17 +102,29 @@ class $ProgramsTable extends Programs
 class ProgramRow extends DataClass implements Insertable<ProgramRow> {
   final String id;
   final String name;
-  const ProgramRow({required this.id, required this.name});
+
+  /// In milliseconds since 1970. The program in use has the latest.
+  final int? usedAt;
+  const ProgramRow({required this.id, required this.name, this.usedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || usedAt != null) {
+      map['used_at'] = Variable<int>(usedAt);
+    }
     return map;
   }
 
   ProgramsCompanion toCompanion(bool nullToAbsent) {
-    return ProgramsCompanion(id: Value(id), name: Value(name));
+    return ProgramsCompanion(
+      id: Value(id),
+      name: Value(name),
+      usedAt: usedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(usedAt),
+    );
   }
 
   factory ProgramRow.fromJson(
@@ -104,6 +135,7 @@ class ProgramRow extends DataClass implements Insertable<ProgramRow> {
     return ProgramRow(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      usedAt: serializer.fromJson<int?>(json['usedAt']),
     );
   }
   @override
@@ -112,15 +144,24 @@ class ProgramRow extends DataClass implements Insertable<ProgramRow> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
+      'usedAt': serializer.toJson<int?>(usedAt),
     };
   }
 
-  ProgramRow copyWith({String? id, String? name}) =>
-      ProgramRow(id: id ?? this.id, name: name ?? this.name);
+  ProgramRow copyWith({
+    String? id,
+    String? name,
+    Value<int?> usedAt = const Value.absent(),
+  }) => ProgramRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    usedAt: usedAt.present ? usedAt.value : this.usedAt,
+  );
   ProgramRow copyWithCompanion(ProgramsCompanion data) {
     return ProgramRow(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      usedAt: data.usedAt.present ? data.usedAt.value : this.usedAt,
     );
   }
 
@@ -128,42 +169,51 @@ class ProgramRow extends DataClass implements Insertable<ProgramRow> {
   String toString() {
     return (StringBuffer('ProgramRow(')
           ..write('id: $id, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('usedAt: $usedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name);
+  int get hashCode => Object.hash(id, name, usedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is ProgramRow && other.id == this.id && other.name == this.name);
+      (other is ProgramRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.usedAt == this.usedAt);
 }
 
 class ProgramsCompanion extends UpdateCompanion<ProgramRow> {
   final Value<String> id;
   final Value<String> name;
+  final Value<int?> usedAt;
   final Value<int> rowid;
   const ProgramsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.usedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProgramsCompanion.insert({
     required String id,
     required String name,
+    this.usedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name);
   static Insertable<ProgramRow> custom({
     Expression<String>? id,
     Expression<String>? name,
+    Expression<int>? usedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (usedAt != null) 'used_at': usedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -171,11 +221,13 @@ class ProgramsCompanion extends UpdateCompanion<ProgramRow> {
   ProgramsCompanion copyWith({
     Value<String>? id,
     Value<String>? name,
+    Value<int?>? usedAt,
     Value<int>? rowid,
   }) {
     return ProgramsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
+      usedAt: usedAt ?? this.usedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -189,6 +241,9 @@ class ProgramsCompanion extends UpdateCompanion<ProgramRow> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (usedAt.present) {
+      map['used_at'] = Variable<int>(usedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -200,6 +255,7 @@ class ProgramsCompanion extends UpdateCompanion<ProgramRow> {
     return (StringBuffer('ProgramsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('usedAt: $usedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3586,11 +3642,13 @@ abstract class _$GymDatabase extends GeneratedDatabase {
 typedef $$ProgramsTableCreateCompanionBuilder = ProgramsCompanion Function({
   required String id,
   required String name,
+  Value<int?> usedAt,
   Value<int> rowid,
 });
 typedef $$ProgramsTableUpdateCompanionBuilder = ProgramsCompanion Function({
   Value<String> id,
   Value<String> name,
+  Value<int?> usedAt,
   Value<int> rowid,
 });
 
@@ -3633,6 +3691,11 @@ class $$ProgramsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get usedAt => $composableBuilder(
+    column: $table.usedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3680,6 +3743,11 @@ class $$ProgramsTableOrderingComposer
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get usedAt => $composableBuilder(
+    column: $table.usedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProgramsTableAnnotationComposer
@@ -3696,6 +3764,9 @@ class $$ProgramsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get usedAt =>
+      $composableBuilder(column: $table.usedAt, builder: (column) => column);
 
   Expression<T> workoutsRefs<T extends Object>(
     Expression<T> Function($$WorkoutsTableAnnotationComposer a) f,
@@ -3749,16 +3820,30 @@ class $$ProgramsTableTableManager
               $$ProgramsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$ProgramsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<String> id = const Value.absent(),
-            Value<String> name = const Value.absent(),
-            Value<int> rowid = const Value.absent(),
-          }) => ProgramsCompanion(id: id, name: name, rowid: rowid),
-          createCompanionCallback: ({
-            required String id,
-            required String name,
-            Value<int> rowid = const Value.absent(),
-          }) => ProgramsCompanion.insert(id: id, name: name, rowid: rowid),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int?> usedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProgramsCompanion(
+                id: id,
+                name: name,
+                usedAt: usedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<int?> usedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProgramsCompanion.insert(
+                id: id,
+                name: name,
+                usedAt: usedAt,
+                rowid: rowid,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

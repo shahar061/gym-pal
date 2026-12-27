@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,40 @@ Push red
     expect((await open()).program, isNull);
   });
 
+  test(
+    'switching programs is remembered, and each keeps its workouts',
+    () async {
+      final app = await open();
+      app.createStarterProgram();
+      app.createEmptyProgram(name: 'Holiday');
+      app.addWorkout('Full body', PlateColor.green);
+      expect(
+        [for (final p in app.programs) p.name],
+        ['Holiday', 'Push pull legs'],
+      );
+      app.useProgram(app.programs.last.id);
+      app.renameProgram('PPL');
+      await app.saved;
+
+      final reopened = await open();
+      expect([for (final p in reopened.programs) p.name], ['PPL', 'Holiday']);
+      expect(reopened.program!.workouts, hasLength(3));
+
+      // Deleting the one in use goes back to the one before it.
+      reopened.deleteProgram();
+      await reopened.saved;
+      expect(describe((await open()).program), 'Holiday\nFull body green');
+    },
+  );
+
+  test('a phone whose clock went back can still switch', () async {
+    final app = await open();
+    withClock(Clock.fixed(DateTime(2027)), app.createStarterProgram);
+    withClock(Clock.fixed(DateTime(2026)), app.createEmptyProgram);
+    await app.saved;
+    expect((await open()).program!.name, 'My program');
+  });
+
   test('a renamed or deleted own exercise stays right in workouts', () async {
     final app = await open();
     app.createEmptyProgram();
@@ -104,7 +139,7 @@ Push red
       app.renameProgram('Name $i');
     }
     await app.saved;
-    expect(store.program!.name, 'Name 49');
+    expect(store.programs.values.single.name, 'Name 49');
     expect(store.programSaves, 1);
   });
 
@@ -126,7 +161,7 @@ Push red
     app.renameProgram('Second try');
     await app.saved;
     expect(app.saveFailed, isFalse);
-    expect(store.program!.name, 'Second try');
+    expect(store.programs.values.single.name, 'Second try');
     expect(store.exercises.keys, [own.id]);
   });
 

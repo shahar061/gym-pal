@@ -3,17 +3,27 @@ import 'exercise.dart';
 
 /// Workouts that run in order, then repeat.
 class Program {
-  const Program({required this.id, required this.name, required this.workouts});
+  const Program({
+    required this.id,
+    required this.name,
+    required this.workouts,
+    this.usedAt,
+  });
 
   final String id;
   final String name;
   final List<Workout> workouts;
 
-  Program copyWith({String? name, List<Workout>? workouts}) => Program(
-    id: id,
-    name: name ?? this.name,
-    workouts: workouts ?? this.workouts,
-  );
+  /// When it was made or switched to. The latest one is the program in use.
+  final DateTime? usedAt;
+
+  Program copyWith({String? name, List<Workout>? workouts, DateTime? usedAt}) =>
+      Program(
+        id: id,
+        name: name ?? this.name,
+        workouts: workouts ?? this.workouts,
+        usedAt: usedAt ?? this.usedAt,
+      );
 }
 
 class Workout {
